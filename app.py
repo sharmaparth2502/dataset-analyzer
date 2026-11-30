@@ -36,17 +36,40 @@ if uploaded_file is not None:
 
         st.dataframe(column_info, use_container_width=True)
 
-        # Basic statistical analysis
         st.subheader("Statistical Summary")
 
         numeric_data = df.select_dtypes(include="number")
 
         if not numeric_data.empty:
-            st.write("Summary of numerical columns:")
-            st.dataframe(numeric_data.describe().round(2),
-                         use_container_width=True)
+            st.dataframe(
+                numeric_data.describe().round(2),
+                use_container_width=True
+            )
         else:
             st.info("No numerical columns found in this dataset.")
+
+#Checking missing values in each column
+        st.subheader("Missing Values Analysis")
+
+        missing_count = df.isnull().sum()
+        missing_percentage = (missing_count / len(df)) * 100
+
+        missing_info = pd.DataFrame({
+            "Column": df.columns,
+            "Missing Values": missing_count.values,
+            "Missing Percentage": missing_percentage.round(2).values
+        })
+
+        st.dataframe(missing_info, use_container_width=True)
+
+        total_missing = missing_count.sum()
+
+        st.write("Total missing values:", total_missing)
+
+        if total_missing == 0:
+            st.success("No missing values found in this dataset.")
+        else:
+            st.warning("Some missing values were found.")
 
     except Exception as e:
         st.error(f"Could not read this file: {e}")
