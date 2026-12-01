@@ -25,6 +25,17 @@ if uploaded_file is not None:
         col2.metric("Columns", df.shape[1])
         col3.metric("Duplicate Rows", df.duplicated().sum())
 
+                # Duplicate Records
+        st.subheader("Duplicate Records")
+
+        duplicate_rows = df[df.duplicated()]
+
+        if duplicate_rows.empty:
+            st.write("No duplicate records found.")
+        else:
+            st.write("Number of duplicate records:", len(duplicate_rows))
+            st.dataframe(duplicate_rows, use_container_width=True)
+
         st.write("### Column Details")
 
         column_info = pd.DataFrame({
