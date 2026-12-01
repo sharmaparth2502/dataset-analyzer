@@ -82,5 +82,16 @@ if uploaded_file is not None:
         else:
             st.warning("Some missing values were found.")
 
+            
+        # Unique Values Analysis
+        st.subheader("Unique Values Analysis")
+
+        unique_info = pd.DataFrame({
+            "Column": df.columns,
+            "Unique Values": df.nunique().values
+        })
+
+        st.dataframe(unique_info, use_container_width=True)        
+
     except Exception as e:
         st.error(f"Could not read this file: {e}")
