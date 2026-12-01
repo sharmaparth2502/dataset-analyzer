@@ -1,40 +1,34 @@
 # Dataset Analyzer
 
-Dataset Analyzer is a small Python project that helps users explore and understand their datasets. The idea is to make basic data analysis easier by allowing users to upload a CSV file and view useful information about it.
+Dataset Analyzer is a simple Python application that helps users explore CSV datasets and understand their structure.
 
-I'm building this project step by step while learning Python and working with data analysis libraries.
+The project uses Pandas for data analysis and Streamlit to provide an interactive interface.
 
 ## Features
 
-Currently, the project supports:
-
-- Uploading CSV files
-- Previewing the first 10 rows of a dataset
-- Displaying the total number of rows and columns
-- Checking column names and data types
-- Finding duplicate rows
-- Identifying missing values in each column
-- Calculating the percentage of missing values
-- Displaying basic statistical summaries of numerical columns
+- Upload CSV files
+- Preview the first 10 rows
+- View total number of rows and columns
+- Check column names and data types
+- View filled and missing values for each column
+- Generate statistical summaries of numerical columns
+- Identify and display duplicate records
+- Analyze missing values and their percentages
+- Count unique values in each column
 
 ## Technologies Used
 
 - Python
 - Pandas
 - Streamlit
-- Matplotlib (planned for visualizations)
+- Matplotlib
 
-## Getting Started
+## Installation
 
 Clone the repository:
 
 ```bash
 git clone https://github.com/sharmaparth2502/dataset-analyzer.git
-```
-
-Move into the project folder:
-
-```bash
 cd dataset-analyzer
 ```
 
@@ -50,29 +44,30 @@ Activate it on Windows:
 .\venv\Scripts\activate
 ```
 
-Install the required libraries:
+Install the required packages:
 
 ```bash
-pip install pandas streamlit matplotlib
+pip install -r requirements.txt
 ```
 
-Run the application:
+## Run the Application
 
 ```bash
 streamlit run app.py
 ```
 
+The application will open in your browser.
+
 ## Project Status
 
-This project is currently under development. New features and improvements will be added gradually.
+The project currently supports basic CSV exploration and analysis. More data analysis and visualization features will be added gradually.
 
 ## Future Improvements
 
-- Better missing value analysis
-- Data visualization using charts
-- Correlation analysis
-- More dataset exploration tools
+- Add data visualization using charts
+- Add correlation analysis
+- Explore basic data cleaning options
 
 ---
 
-Made as a personal learning project.
+Developed as a personal Python learning project.
