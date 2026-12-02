@@ -141,5 +141,45 @@ if uploaded_file is not None:
         else:
             st.info("No numerical columns available for selection.")
 
+        # Categorical Data Visualization
+        st.subheader("Categorical Data Visualization")
+
+        categorical_columns = df.select_dtypes(
+            include=["object", "category"]
+        ).columns.tolist()
+
+        if categorical_columns:
+            selected_category = st.selectbox(
+                "Choose a categorical column",
+                categorical_columns
+            )
+
+            category_counts = (
+                df[selected_category]
+                .value_counts()
+                .head(15)
+            )
+
+            fig, ax = plt.subplots()
+
+            category_counts.plot(
+                kind="bar",
+                ax=ax,
+                edgecolor="black"
+            )
+
+            ax.set_title(f"Distribution of {selected_category}")
+            ax.set_xlabel(selected_category)
+            ax.set_ylabel("Count")
+
+            plt.xticks(rotation=45, ha="right")
+            plt.tight_layout()
+
+            st.pyplot(fig)
+            plt.close(fig)
+
+        else:
+            st.info("No categorical columns found in this dataset.")
+
     except Exception as e:
         st.error(f"Could not read this file: {e}")
