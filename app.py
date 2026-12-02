@@ -111,13 +111,10 @@ if uploaded_file is not None:
 
             if selected_columns:
                 st.write("Selected columns:", ", ".join(selected_columns))
-            else:
-                st.info("Please select at least one numerical column.")
 
-            # Histogram Visualization
-            st.subheader("Histogram Visualization")
+                # Histogram Visualization
+                st.subheader("Histogram Visualization")
 
-            if selected_columns:
                 selected_column = st.selectbox(
                     "Choose a column for histogram",
                     selected_columns
@@ -137,6 +134,9 @@ if uploaded_file is not None:
 
                 st.pyplot(fig)
                 plt.close(fig)
+
+            else:
+                st.info("Please select at least one numerical column.")
 
         else:
             st.info("No numerical columns available for selection.")
@@ -189,6 +189,38 @@ if uploaded_file is not None:
 
             st.write("Correlation between numerical columns:")
             st.dataframe(correlation.round(2), width="stretch")
+
+            # Correlation Heatmap
+            st.subheader("Correlation Heatmap")
+
+            fig, ax = plt.subplots(figsize=(8, 5))
+
+            heatmap = ax.imshow(
+                correlation,
+                cmap="coolwarm",
+                vmin=-1,
+                vmax=1
+            )
+
+            ax.set_xticks(range(len(correlation.columns)))
+            ax.set_yticks(range(len(correlation.columns)))
+
+            ax.set_xticklabels(correlation.columns, rotation=45, ha="right")
+            ax.set_yticklabels(correlation.columns)
+
+            for i in range(len(correlation.columns)):
+                for j in range(len(correlation.columns)):
+                    value = correlation.iloc[i, j]
+                    label = "N/A" if pd.isna(value) else f"{value:.2f}"
+                    ax.text(j, i, label, ha="center", va="center")
+
+            fig.colorbar(heatmap, ax=ax, label="Correlation")
+
+            ax.set_title("Correlation Heatmap")
+            plt.tight_layout()
+
+            st.pyplot(fig)
+            plt.close(fig)
 
         else:
             st.info(
