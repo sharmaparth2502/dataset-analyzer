@@ -1,5 +1,6 @@
 import streamlit as st
 import pandas as pd
+import matplotlib.pyplot as plt
 
 st.set_page_config(page_title="Dataset Analyzer", layout="wide")
 
@@ -112,6 +113,31 @@ if uploaded_file is not None:
                 st.write("Selected columns:", ", ".join(selected_columns))
             else:
                 st.info("Please select at least one numerical column.")
+
+            # Histogram Visualization
+            st.subheader("Histogram Visualization")
+
+            if selected_columns:
+                selected_column = st.selectbox(
+                    "Choose a column for histogram",
+                    selected_columns
+                )
+
+                fig, ax = plt.subplots()
+
+                ax.hist(
+                    df[selected_column].dropna(),
+                    bins=20,
+                    edgecolor="black"
+                )
+
+                ax.set_title(f"Distribution of {selected_column}")
+                ax.set_xlabel(selected_column)
+                ax.set_ylabel("Frequency")
+
+                st.pyplot(fig)
+                plt.close(fig)
+
         else:
             st.info("No numerical columns available for selection.")
 
