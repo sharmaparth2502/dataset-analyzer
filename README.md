@@ -1,20 +1,23 @@
 # Dataset Analyzer
 
-Dataset Analyzer is a simple Python application that helps users explore CSV datasets and understand their structure.
-
-The project uses Pandas for data analysis and Streamlit to provide an interactive interface.
+Dataset Analyzer is a Python application that helps users explore, analyze, and visualize CSV datasets through an interactive web interface.
 
 ## Features
 
 - Upload CSV files
 - Preview the first 10 rows
-- View total number of rows and columns
-- Check column names and data types
-- View filled and missing values for each column
-- Generate statistical summaries of numerical columns
-- Identify and display duplicate records
-- Analyze missing values and their percentages
-- Count unique values in each column
+- View dataset rows and columns
+- Check column data types and missing values
+- Generate statistical summaries
+- Identify duplicate records
+- Analyze unique values in each column
+- Select numerical columns
+- Visualize numerical data using histograms
+- Visualize categorical data using bar charts
+- Perform correlation analysis
+- Display correlation heatmaps
+- Filter datasets using column values
+- Download filtered data as CSV
 
 ## Technologies Used
 
@@ -44,7 +47,7 @@ Activate it on Windows:
 .\venv\Scripts\activate
 ```
 
-Install the required packages:
+Install dependencies:
 
 ```bash
 pip install -r requirements.txt
@@ -58,15 +61,12 @@ streamlit run app.py
 
 The application will open in your browser.
 
-## Project Status
-
-The project currently supports basic CSV exploration and analysis. More data analysis and visualization features will be added gradually.
-
 ## Future Improvements
 
-- Add data visualization using charts
-- Add correlation analysis
-- Explore basic data cleaning options
+- Improve correlation heatmap readability
+- Add more data visualization options
+- Add additional data cleaning features
+- Improve the overall user interface
 
 ---
 
