@@ -228,5 +228,34 @@ if uploaded_file is not None:
                 "for correlation analysis."
             )
 
+        # Dataset Filtering
+        st.subheader("Dataset Filtering")
+
+        filter_column = st.selectbox(
+            "Select a column to filter",
+            df.columns.tolist()
+        )
+
+        available_values = df[filter_column].dropna().unique().tolist()
+
+        selected_values = st.multiselect(
+            "Select values to keep",
+            available_values,
+            default=available_values
+        )
+
+        include_missing = st.checkbox("Include missing values")
+
+        filtered_df = df[df[filter_column].isin(selected_values)]
+
+        if include_missing:
+            filtered_df = pd.concat([
+                filtered_df,
+                df[df[filter_column].isna()]
+            ])
+
+        st.write("Filtered Rows:", len(filtered_df))
+        st.dataframe(filtered_df, width="stretch")
+
     except Exception as e:
         st.error(f"Could not read this file: {e}")
