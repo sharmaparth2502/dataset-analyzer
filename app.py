@@ -14,9 +14,11 @@ if uploaded_file is not None:
 
         st.success("File uploaded successfully.")
 
+        # First Look at the Data
         st.subheader("First Look at the Data")
-        st.dataframe(df.head(10), use_container_width=True)
+        st.dataframe(df.head(10), width="stretch")
 
+        # Dataset Information
         st.subheader("Dataset Information")
 
         col1, col2, col3 = st.columns(3)
@@ -25,17 +27,7 @@ if uploaded_file is not None:
         col2.metric("Columns", df.shape[1])
         col3.metric("Duplicate Rows", df.duplicated().sum())
 
-                # Duplicate Records
-        st.subheader("Duplicate Records")
-
-        duplicate_rows = df[df.duplicated()]
-
-        if duplicate_rows.empty:
-            st.write("No duplicate records found.")
-        else:
-            st.write("Number of duplicate records:", len(duplicate_rows))
-            st.dataframe(duplicate_rows, use_container_width=True)
-
+        # Column Details
         st.write("### Column Details")
 
         column_info = pd.DataFrame({
@@ -45,8 +37,9 @@ if uploaded_file is not None:
             "Missing Values": df.isnull().sum().values
         })
 
-        st.dataframe(column_info, use_container_width=True)
+        st.dataframe(column_info, width="stretch")
 
+        # Statistical Summary
         st.subheader("Statistical Summary")
 
         numeric_data = df.select_dtypes(include="number")
@@ -54,12 +47,12 @@ if uploaded_file is not None:
         if not numeric_data.empty:
             st.dataframe(
                 numeric_data.describe().round(2),
-                use_container_width=True
+                width="stretch"
             )
         else:
             st.info("No numerical columns found in this dataset.")
 
-#Checking missing values in each column
+        # Missing Values Analysis
         st.subheader("Missing Values Analysis")
 
         missing_count = df.isnull().sum()
@@ -71,7 +64,7 @@ if uploaded_file is not None:
             "Missing Percentage": missing_percentage.round(2).values
         })
 
-        st.dataframe(missing_info, use_container_width=True)
+        st.dataframe(missing_info, width="stretch")
 
         total_missing = missing_count.sum()
 
@@ -82,7 +75,17 @@ if uploaded_file is not None:
         else:
             st.warning("Some missing values were found.")
 
-            
+        # Duplicate Records
+        st.subheader("Duplicate Records")
+
+        duplicate_rows = df[df.duplicated()]
+
+        if duplicate_rows.empty:
+            st.write("No duplicate records found.")
+        else:
+            st.write("Number of duplicate records:", len(duplicate_rows))
+            st.dataframe(duplicate_rows, width="stretch")
+
         # Unique Values Analysis
         st.subheader("Unique Values Analysis")
 
@@ -91,7 +94,26 @@ if uploaded_file is not None:
             "Unique Values": df.nunique().values
         })
 
-        st.dataframe(unique_info, use_container_width=True)        
+        st.dataframe(unique_info, width="stretch")
+
+        # Numerical Column Selection
+        st.subheader("Numerical Column Selection")
+
+        numerical_columns = df.select_dtypes(include="number").columns.tolist()
+
+        if numerical_columns:
+            selected_columns = st.multiselect(
+                "Select numerical columns",
+                numerical_columns,
+                default=numerical_columns
+            )
+
+            if selected_columns:
+                st.write("Selected columns:", ", ".join(selected_columns))
+            else:
+                st.info("Please select at least one numerical column.")
+        else:
+            st.info("No numerical columns available for selection.")
 
     except Exception as e:
         st.error(f"Could not read this file: {e}")
