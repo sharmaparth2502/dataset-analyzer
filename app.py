@@ -181,5 +181,20 @@ if uploaded_file is not None:
         else:
             st.info("No categorical columns found in this dataset.")
 
+        # Correlation Analysis
+        st.subheader("Correlation Analysis")
+
+        if len(numerical_columns) >= 2:
+            correlation = df[numerical_columns].corr()
+
+            st.write("Correlation between numerical columns:")
+            st.dataframe(correlation.round(2), width="stretch")
+
+        else:
+            st.info(
+                "At least two numerical columns are required "
+                "for correlation analysis."
+            )
+
     except Exception as e:
         st.error(f"Could not read this file: {e}")
