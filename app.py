@@ -257,5 +257,17 @@ if uploaded_file is not None:
         st.write("Filtered Rows:", len(filtered_df))
         st.dataframe(filtered_df, width="stretch")
 
+        # Download Filtered Dataset
+        st.subheader("Download Filtered Dataset")
+
+        csv_data = filtered_df.to_csv(index=False).encode("utf-8")
+
+        st.download_button(
+            label="Download Filtered CSV",
+            data=csv_data,
+            file_name="filtered_dataset.csv",
+            mime="text/csv"
+        )
+
     except Exception as e:
         st.error(f"Could not read this file: {e}")
