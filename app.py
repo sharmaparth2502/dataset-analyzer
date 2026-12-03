@@ -186,29 +186,53 @@ if uploaded_file is not None:
                 categorical_columns
             )
 
+            category_limit = st.slider(
+                "Number of categories to display",
+                min_value=5,
+                max_value=30,
+                value=15
+            )
+
+            chart_orientation = st.radio(
+                "Choose chart orientation",
+                ["Vertical", "Horizontal"],
+                horizontal=True
+            )
+
             category_counts = (
                 df[selected_category]
                 .value_counts()
-                .head(15)
+                .head(category_limit)
             )
 
-            fig, ax = plt.subplots()
+            if not category_counts.empty:
+                fig, ax = plt.subplots(figsize=(9, 5))
 
-            category_counts.plot(
-                kind="bar",
-                ax=ax,
-                edgecolor="black"
-            )
+                if chart_orientation == "Vertical":
+                    category_counts.plot(
+                        kind="bar",
+                        ax=ax,
+                        edgecolor="black"
+                    )
+                    ax.set_xlabel(selected_category)
+                    ax.set_ylabel("Count")
+                    plt.xticks(rotation=45, ha="right")
+                else:
+                    category_counts.sort_values().plot(
+                        kind="barh",
+                        ax=ax,
+                        edgecolor="black"
+                    )
+                    ax.set_xlabel("Count")
+                    ax.set_ylabel(selected_category)
 
-            ax.set_title(f"Distribution of {selected_category}")
-            ax.set_xlabel(selected_category)
-            ax.set_ylabel("Count")
+                ax.set_title(f"Distribution of {selected_category}")
 
-            plt.xticks(rotation=45, ha="right")
-            plt.tight_layout()
-
-            st.pyplot(fig)
-            plt.close(fig)
+                plt.tight_layout()
+                st.pyplot(fig)
+                plt.close(fig)
+            else:
+                st.info("No category values available in this column.")
 
         else:
             st.info("No categorical columns found in this dataset.")
