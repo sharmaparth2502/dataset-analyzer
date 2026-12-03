@@ -120,20 +120,52 @@ if uploaded_file is not None:
                     selected_columns
                 )
 
-                fig, ax = plt.subplots()
-
-                ax.hist(
-                    df[selected_column].dropna(),
-                    bins=20,
-                    edgecolor="black"
+                bin_count = st.slider(
+                    "Select number of bins",
+                    min_value=5,
+                    max_value=50,
+                    value=20
                 )
 
-                ax.set_title(f"Distribution of {selected_column}")
-                ax.set_xlabel(selected_column)
-                ax.set_ylabel("Frequency")
+                histogram_data = df[selected_column].dropna()
 
-                st.pyplot(fig)
-                plt.close(fig)
+                if not histogram_data.empty:
+                    mean_value = histogram_data.mean()
+                    median_value = histogram_data.median()
+
+                    fig, ax = plt.subplots(figsize=(9, 5))
+
+                    ax.hist(
+                        histogram_data,
+                        bins=bin_count,
+                        edgecolor="black",
+                        alpha=0.7
+                    )
+
+                    ax.axvline(
+                        mean_value,
+                        linestyle="--",
+                        linewidth=2,
+                        label=f"Mean: {mean_value:.2f}"
+                    )
+
+                    ax.axvline(
+                        median_value,
+                        linestyle="-.",
+                        linewidth=2,
+                        label=f"Median: {median_value:.2f}"
+                    )
+
+                    ax.set_title(f"Distribution of {selected_column}")
+                    ax.set_xlabel(selected_column)
+                    ax.set_ylabel("Frequency")
+                    ax.legend()
+
+                    plt.tight_layout()
+                    st.pyplot(fig)
+                    plt.close(fig)
+                else:
+                    st.info("No valid numerical values available.")
 
             else:
                 st.info("Please select at least one numerical column.")
