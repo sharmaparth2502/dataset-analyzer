@@ -11,7 +11,22 @@ uploaded_file = st.file_uploader("Upload your CSV file", type=["csv"])
 
 if uploaded_file is not None:
     try:
-        df = pd.read_csv(uploaded_file)
+        # CSV File Upload
+        try:
+            df = pd.read_csv(uploaded_file, encoding="utf-8")
+        except UnicodeDecodeError:
+            uploaded_file.seek(0)
+            df = pd.read_csv(uploaded_file, encoding="latin-1")
+        except pd.errors.EmptyDataError:
+            st.error("The uploaded CSV file is empty.")
+            st.stop()
+        except pd.errors.ParserError:
+            st.error("The CSV file format is invalid or contains parsing errors.")
+            st.stop()
+
+        if df.empty or len(df.columns) == 0:
+            st.warning("The uploaded file does not contain any data.")
+            st.stop()
 
         st.success("File uploaded successfully.")
 
@@ -180,7 +195,6 @@ if uploaded_file is not None:
                     plt.close(fig)
                 else:
                     st.info("No valid numerical values available.")
-
             else:
                 st.info("Please select at least one numerical column.")
         else:
@@ -404,4 +418,4 @@ if uploaded_file is not None:
         )
 
     except Exception as e:
-        st.error(f"Could not read this file: {e}")
+        st.error(f"An unexpected error occurred: {e}")
