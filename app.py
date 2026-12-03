@@ -22,11 +22,29 @@ if uploaded_file is not None:
         # Dataset Information
         st.subheader("Dataset Information")
 
+        numerical_columns = df.select_dtypes(include="number").columns.tolist()
+        categorical_columns = df.select_dtypes(
+            include=["object", "category"]
+        ).columns.tolist()
+
+        total_missing = df.isnull().sum().sum()
+        duplicate_count = df.duplicated().sum()
+        memory_usage = df.memory_usage(deep=True).sum()
+        memory_mb = memory_usage / (1024 * 1024)
+
         col1, col2, col3 = st.columns(3)
 
         col1.metric("Rows", df.shape[0])
         col2.metric("Columns", df.shape[1])
-        col3.metric("Duplicate Rows", df.duplicated().sum())
+        col3.metric("Duplicate Rows", duplicate_count)
+
+        col4, col5, col6 = st.columns(3)
+
+        col4.metric("Numerical Columns", len(numerical_columns))
+        col5.metric("Categorical Columns", len(categorical_columns))
+        col6.metric("Missing Values", total_missing)
+
+        st.write(f"**Dataset Memory Usage:** {memory_mb:.2f} MB")
 
         # Column Details
         st.write("### Column Details")
@@ -67,8 +85,6 @@ if uploaded_file is not None:
 
         st.dataframe(missing_info, width="stretch")
 
-        total_missing = missing_count.sum()
-
         st.write("Total missing values:", total_missing)
 
         if total_missing == 0:
@@ -99,8 +115,6 @@ if uploaded_file is not None:
 
         # Numerical Column Selection
         st.subheader("Numerical Column Selection")
-
-        numerical_columns = df.select_dtypes(include="number").columns.tolist()
 
         if numerical_columns:
             selected_columns = st.multiselect(
@@ -169,16 +183,11 @@ if uploaded_file is not None:
 
             else:
                 st.info("Please select at least one numerical column.")
-
         else:
             st.info("No numerical columns available for selection.")
 
         # Categorical Data Visualization
         st.subheader("Categorical Data Visualization")
-
-        categorical_columns = df.select_dtypes(
-            include=["object", "category"]
-        ).columns.tolist()
 
         if categorical_columns:
             selected_category = st.selectbox(
@@ -233,7 +242,6 @@ if uploaded_file is not None:
                 plt.close(fig)
             else:
                 st.info("No category values available in this column.")
-
         else:
             st.info("No categorical columns found in this dataset.")
 
@@ -300,13 +308,11 @@ if uploaded_file is not None:
 
                 st.pyplot(fig)
                 plt.close(fig)
-
             else:
                 st.info(
                     "Please select at least two columns "
                     "to display the heatmap."
                 )
-
         else:
             st.info(
                 "At least two numerical columns are required "
@@ -357,7 +363,6 @@ if uploaded_file is not None:
                         st.info(
                             f"{column} has only one unique numerical value."
                         )
-
             else:
                 available_values = df[column].dropna().unique().tolist()
 
