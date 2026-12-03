@@ -316,28 +316,72 @@ if uploaded_file is not None:
         # Dataset Filtering
         st.subheader("Dataset Filtering")
 
-        filter_column = st.selectbox(
-            "Select a column to filter",
+        st.write("Apply filters to narrow down your dataset.")
+
+        filtered_df = df.copy()
+
+        filter_columns = st.multiselect(
+            "Select columns to filter",
             df.columns.tolist()
         )
 
-        available_values = df[filter_column].dropna().unique().tolist()
+        for column in filter_columns:
+            st.write(f"**Filter: {column}**")
 
-        selected_values = st.multiselect(
-            "Select values to keep",
-            available_values,
-            default=available_values
+            if column in numerical_columns:
+                valid_values = pd.to_numeric(
+                    df[column],
+                    errors="coerce"
+                ).dropna()
+
+                if not valid_values.empty:
+                    min_value = float(valid_values.min())
+                    max_value = float(valid_values.max())
+
+                    if min_value < max_value:
+                        selected_range = st.slider(
+                            f"Select range for {column}",
+                            min_value=min_value,
+                            max_value=max_value,
+                            value=(min_value, max_value),
+                            key=f"range_{column}"
+                        )
+
+                        filtered_df = filtered_df[
+                            filtered_df[column].between(
+                                selected_range[0],
+                                selected_range[1]
+                            )
+                        ]
+                    else:
+                        st.info(
+                            f"{column} has only one unique numerical value."
+                        )
+
+            else:
+                available_values = df[column].dropna().unique().tolist()
+
+                selected_values = st.multiselect(
+                    f"Select values for {column}",
+                    available_values,
+                    default=available_values,
+                    key=f"values_{column}"
+                )
+
+                filtered_df = filtered_df[
+                    filtered_df[column].isin(selected_values)
+                ]
+
+        include_missing = st.checkbox(
+            "Include rows with missing values in selected filter columns"
         )
 
-        include_missing = st.checkbox("Include missing values")
-
-        filtered_df = df[df[filter_column].isin(selected_values)]
-
-        if include_missing:
+        if include_missing and filter_columns:
+            missing_rows = df[filter_columns].isna().any(axis=1)
             filtered_df = pd.concat([
                 filtered_df,
-                df[df[filter_column].isna()]
-            ])
+                df[missing_rows]
+            ]).drop_duplicates()
 
         st.write("Filtered Rows:", len(filtered_df))
         st.dataframe(filtered_df, width="stretch")
