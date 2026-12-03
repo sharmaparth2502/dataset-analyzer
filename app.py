@@ -193,34 +193,63 @@ if uploaded_file is not None:
             # Correlation Heatmap
             st.subheader("Correlation Heatmap")
 
-            fig, ax = plt.subplots(figsize=(8, 5))
-
-            heatmap = ax.imshow(
-                correlation,
-                cmap="coolwarm",
-                vmin=-1,
-                vmax=1
+            heatmap_columns = st.multiselect(
+                "Select columns for heatmap",
+                numerical_columns,
+                default=numerical_columns
             )
 
-            ax.set_xticks(range(len(correlation.columns)))
-            ax.set_yticks(range(len(correlation.columns)))
+            if len(heatmap_columns) >= 2:
+                heatmap_data = df[heatmap_columns].corr()
 
-            ax.set_xticklabels(correlation.columns, rotation=45, ha="right")
-            ax.set_yticklabels(correlation.columns)
+                column_count = len(heatmap_columns)
+                figure_size = max(7, column_count * 0.8)
 
-            for i in range(len(correlation.columns)):
-                for j in range(len(correlation.columns)):
-                    value = correlation.iloc[i, j]
-                    label = "N/A" if pd.isna(value) else f"{value:.2f}"
-                    ax.text(j, i, label, ha="center", va="center")
+                fig, ax = plt.subplots(
+                    figsize=(figure_size, figure_size)
+                )
 
-            fig.colorbar(heatmap, ax=ax, label="Correlation")
+                heatmap = ax.imshow(
+                    heatmap_data,
+                    cmap="coolwarm",
+                    vmin=-1,
+                    vmax=1
+                )
 
-            ax.set_title("Correlation Heatmap")
-            plt.tight_layout()
+                ax.set_xticks(range(column_count))
+                ax.set_yticks(range(column_count))
 
-            st.pyplot(fig)
-            plt.close(fig)
+                ax.set_xticklabels(
+                    heatmap_columns,
+                    rotation=45,
+                    ha="right"
+                )
+                ax.set_yticklabels(heatmap_columns)
+
+                if column_count <= 10:
+                    for i in range(column_count):
+                        for j in range(column_count):
+                            value = heatmap_data.iloc[i, j]
+                            label = "N/A" if pd.isna(value) else f"{value:.2f}"
+                            ax.text(
+                                j, i, label,
+                                ha="center",
+                                va="center"
+                            )
+
+                fig.colorbar(heatmap, ax=ax, label="Correlation")
+
+                ax.set_title("Correlation Heatmap")
+                plt.tight_layout()
+
+                st.pyplot(fig)
+                plt.close(fig)
+
+            else:
+                st.info(
+                    "Please select at least two columns "
+                    "to display the heatmap."
+                )
 
         else:
             st.info(
