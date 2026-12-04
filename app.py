@@ -48,13 +48,11 @@ if uploaded_file is not None:
         memory_mb = memory_usage / (1024 * 1024)
 
         col1, col2, col3 = st.columns(3)
-
         col1.metric("Rows", df.shape[0])
         col2.metric("Columns", df.shape[1])
         col3.metric("Duplicate Rows", duplicate_count)
 
         col4, col5, col6 = st.columns(3)
-
         col4.metric("Numerical Columns", len(numerical_columns))
         col5.metric("Categorical Columns", len(categorical_columns))
         col6.metric("Missing Values", total_missing)
@@ -117,6 +115,56 @@ if uploaded_file is not None:
         else:
             st.write("Number of duplicate records:", len(duplicate_rows))
             st.dataframe(duplicate_rows, width="stretch")
+
+        # Data Cleaning - Remove Duplicate Records
+        st.subheader("Data Cleaning")
+        st.write("Remove duplicate records from your dataset.")
+
+        if duplicate_count > 0:
+            keep_option = st.radio(
+                "Which duplicate record should be kept?",
+                ["First occurrence", "Last occurrence"],
+                horizontal=True
+            )
+
+            if keep_option == "First occurrence":
+                keep_value = "first"
+            else:
+                keep_value = "last"
+
+            cleaned_df = df.drop_duplicates(keep=keep_value)
+
+            removed_count = len(df) - len(cleaned_df)
+
+            clean_col1, clean_col2, clean_col3 = st.columns(3)
+
+            clean_col1.metric("Original Rows", len(df))
+            clean_col2.metric("Duplicates Removed", removed_count)
+            clean_col3.metric("Cleaned Rows", len(cleaned_df))
+
+            st.write("### Cleaned Dataset Preview")
+            st.dataframe(cleaned_df.head(10), width="stretch")
+
+            cleaned_csv = cleaned_df.to_csv(index=False).encode("utf-8")
+
+            st.download_button(
+                label="Download Cleaned CSV",
+                data=cleaned_csv,
+                file_name="cleaned_dataset.csv",
+                mime="text/csv"
+            )
+
+        else:
+            cleaned_df = df.copy()
+
+            st.success("No duplicate records found. Your dataset is already free of duplicate rows.")
+
+            st.download_button(
+                label="Download Cleaned CSV",
+                data=cleaned_df.to_csv(index=False).encode("utf-8"),
+                file_name="cleaned_dataset.csv",
+                mime="text/csv"
+            )
 
         # Unique Values Analysis
         st.subheader("Unique Values Analysis")
@@ -193,10 +241,13 @@ if uploaded_file is not None:
                     plt.tight_layout()
                     st.pyplot(fig)
                     plt.close(fig)
+
                 else:
                     st.info("No valid numerical values available.")
+
             else:
                 st.info("Please select at least one numerical column.")
+
         else:
             st.info("No numerical columns available for selection.")
 
@@ -237,15 +288,18 @@ if uploaded_file is not None:
                         ax=ax,
                         edgecolor="black"
                     )
+
                     ax.set_xlabel(selected_category)
                     ax.set_ylabel("Count")
                     plt.xticks(rotation=45, ha="right")
+
                 else:
                     category_counts.sort_values().plot(
                         kind="barh",
                         ax=ax,
                         edgecolor="black"
                     )
+
                     ax.set_xlabel("Count")
                     ax.set_ylabel(selected_category)
 
@@ -254,8 +308,10 @@ if uploaded_file is not None:
                 plt.tight_layout()
                 st.pyplot(fig)
                 plt.close(fig)
+
             else:
                 st.info("No category values available in this column.")
+
         else:
             st.info("No categorical columns found in this dataset.")
 
@@ -302,6 +358,7 @@ if uploaded_file is not None:
                     rotation=45,
                     ha="right"
                 )
+
                 ax.set_yticklabels(heatmap_columns)
 
                 if column_count <= 10:
@@ -309,6 +366,7 @@ if uploaded_file is not None:
                         for j in range(column_count):
                             value = heatmap_data.iloc[i, j]
                             label = "N/A" if pd.isna(value) else f"{value:.2f}"
+
                             ax.text(
                                 j, i, label,
                                 ha="center",
@@ -316,17 +374,18 @@ if uploaded_file is not None:
                             )
 
                 fig.colorbar(heatmap, ax=ax, label="Correlation")
-
                 ax.set_title("Correlation Heatmap")
-                plt.tight_layout()
 
+                plt.tight_layout()
                 st.pyplot(fig)
                 plt.close(fig)
+
             else:
                 st.info(
                     "Please select at least two columns "
                     "to display the heatmap."
                 )
+
         else:
             st.info(
                 "At least two numerical columns are required "
@@ -335,7 +394,6 @@ if uploaded_file is not None:
 
         # Dataset Filtering
         st.subheader("Dataset Filtering")
-
         st.write("Apply filters to narrow down your dataset.")
 
         filtered_df = df.copy()
@@ -373,10 +431,12 @@ if uploaded_file is not None:
                                 selected_range[1]
                             )
                         ]
+
                     else:
                         st.info(
                             f"{column} has only one unique numerical value."
                         )
+
             else:
                 available_values = df[column].dropna().unique().tolist()
 
@@ -397,6 +457,7 @@ if uploaded_file is not None:
 
         if include_missing and filter_columns:
             missing_rows = df[filter_columns].isna().any(axis=1)
+
             filtered_df = pd.concat([
                 filtered_df,
                 df[missing_rows]
