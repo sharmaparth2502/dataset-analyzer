@@ -162,28 +162,33 @@ if uploaded_file is not None:
             elif cleaning_option == "Fill numerical values with Mean":
                 for column in numerical_columns:
                     if cleaned_missing_df[column].isnull().any():
-                        mean_value = cleaned_missing_df[column].mean()
-                        cleaned_missing_df[column] = cleaned_missing_df[column].fillna(mean_value)
+                        cleaned_missing_df[column] = cleaned_missing_df[column].fillna(
+                            cleaned_missing_df[column].mean()
+                        )
 
             elif cleaning_option == "Fill numerical values with Median":
                 for column in numerical_columns:
                     if cleaned_missing_df[column].isnull().any():
-                        median_value = cleaned_missing_df[column].median()
-                        cleaned_missing_df[column] = cleaned_missing_df[column].fillna(median_value)
+                        cleaned_missing_df[column] = cleaned_missing_df[column].fillna(
+                            cleaned_missing_df[column].median()
+                        )
 
             else:
                 for column in cleaned_missing_df.columns:
                     if cleaned_missing_df[column].isnull().any():
                         mode_values = cleaned_missing_df[column].mode()
-
                         if not mode_values.empty:
-                            cleaned_missing_df[column] = cleaned_missing_df[column].fillna(mode_values[0])
+                            cleaned_missing_df[column] = cleaned_missing_df[column].fillna(
+                                mode_values[0]
+                            )
 
             st.write("### Cleaned Dataset Preview")
             st.dataframe(cleaned_missing_df.head(10), width="stretch")
 
-            remaining_missing = cleaned_missing_df.isnull().sum().sum()
-            st.metric("Remaining Missing Values", remaining_missing)
+            st.metric(
+                "Remaining Missing Values",
+                cleaned_missing_df.isnull().sum().sum()
+            )
 
             st.download_button(
                 "Download Dataset After Missing Values Cleaning",
@@ -193,6 +198,34 @@ if uploaded_file is not None:
             )
         else:
             st.success("No missing values found!")
+
+        # Remove Unwanted Columns
+        st.subheader("Remove Unwanted Columns")
+
+        columns_to_remove = st.multiselect(
+            "Select columns you want to remove",
+            df.columns.tolist()
+        )
+
+        if columns_to_remove:
+            columns_cleaned_df = df.drop(columns=columns_to_remove)
+
+            col1, col2, col3 = st.columns(3)
+            col1.metric("Original Columns", len(df.columns))
+            col2.metric("Removed Columns", len(columns_to_remove))
+            col3.metric("Remaining Columns", len(columns_cleaned_df.columns))
+
+            st.write("### Updated Dataset Preview")
+            st.dataframe(columns_cleaned_df.head(10), width="stretch")
+
+            st.download_button(
+                "Download Dataset Without Selected Columns",
+                data=columns_cleaned_df.to_csv(index=False).encode("utf-8"),
+                file_name="columns_cleaned_dataset.csv",
+                mime="text/csv"
+            )
+        else:
+            st.info("Select columns above to remove them from a separate dataset copy.")
 
         # Unique Values Analysis
         st.subheader("Unique Values Analysis")
@@ -223,22 +256,18 @@ if uploaded_file is not None:
                 # Histogram Visualization
                 st.subheader("Histogram Visualization")
 
-                bin_count = st.slider(
-                    "Select number of bins",
-                    5, 50, 20
-                )
+                bin_count = st.slider("Select number of bins", 5, 50, 20)
 
                 histogram_data = df[selected_column].dropna()
 
                 if not histogram_data.empty:
-                    mean_value = histogram_data.mean()
-                    median_value = histogram_data.median()
-
                     fig, ax = plt.subplots(figsize=(9, 5))
-                    ax.hist(histogram_data, bins=bin_count, edgecolor="black", alpha=0.7)
 
-                    ax.axvline(mean_value, linestyle="--", linewidth=2, label=f"Mean: {mean_value:.2f}")
-                    ax.axvline(median_value, linestyle="-.", linewidth=2, label=f"Median: {median_value:.2f}")
+                    ax.hist(histogram_data, bins=bin_count, edgecolor="black", alpha=0.7)
+                    ax.axvline(histogram_data.mean(), linestyle="--", linewidth=2,
+                               label=f"Mean: {histogram_data.mean():.2f}")
+                    ax.axvline(histogram_data.median(), linestyle="-.", linewidth=2,
+                               label=f"Median: {histogram_data.median():.2f}")
 
                     ax.set_title(f"Distribution of {selected_column}")
                     ax.set_xlabel(selected_column)
@@ -262,10 +291,7 @@ if uploaded_file is not None:
                 categorical_columns
             )
 
-            category_limit = st.slider(
-                "Number of categories to display",
-                5, 30, 15
-            )
+            category_limit = st.slider("Number of categories to display", 5, 30, 15)
 
             chart_orientation = st.radio(
                 "Choose chart orientation",
@@ -314,16 +340,10 @@ if uploaded_file is not None:
             if len(heatmap_columns) >= 2:
                 heatmap_data = df[heatmap_columns].corr()
                 column_count = len(heatmap_columns)
-                figure_size = max(7, column_count * 0.8)
 
-                fig, ax = plt.subplots(figsize=(figure_size, figure_size))
+                fig, ax = plt.subplots(figsize=(max(7, column_count * 0.8), max(7, column_count * 0.8)))
 
-                heatmap = ax.imshow(
-                    heatmap_data,
-                    cmap="coolwarm",
-                    vmin=-1,
-                    vmax=1
-                )
+                heatmap = ax.imshow(heatmap_data, cmap="coolwarm", vmin=-1, vmax=1)
 
                 ax.set_xticks(range(column_count))
                 ax.set_yticks(range(column_count))
