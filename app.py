@@ -72,7 +72,6 @@ if uploaded_file is not None:
     st.header("Duplicate Records")
 
     duplicate_rows = df[df.duplicated(keep=False)]
-
     st.write(f"Duplicate records found: {df.duplicated().sum()}")
 
     if not duplicate_rows.empty:
@@ -104,7 +103,6 @@ if uploaded_file is not None:
         )
 
         bins = st.slider("Histogram bins", 5, 50, 20)
-
         values = df[selected_column].dropna()
 
         if not values.empty:
@@ -169,7 +167,6 @@ if uploaded_file is not None:
             matrix = df[heatmap_columns].corr()
 
             chart = ax.imshow(matrix, cmap="coolwarm", vmin=-1, vmax=1)
-
             ax.set_xticks(range(len(heatmap_columns)))
             ax.set_yticks(range(len(heatmap_columns)))
             ax.set_xticklabels(heatmap_columns, rotation=45, ha="right")
@@ -211,7 +208,6 @@ if uploaded_file is not None:
                     filtered_df[column].between(*selected_range) |
                     filtered_df[column].isna()
                 ]
-
         else:
             options = df[column].dropna().unique().tolist()
 
@@ -299,9 +295,7 @@ if uploaded_file is not None:
                     mode.iloc[0]
                 )
 
-    st.write(
-        f"Missing values remaining: {missing_cleaned.isna().sum().sum()}"
-    )
+    st.write(f"Missing values remaining: {missing_cleaned.isna().sum().sum()}")
     st.dataframe(missing_cleaned.head(10), width="stretch")
 
     st.download_button(
@@ -381,9 +375,7 @@ if uploaded_file is not None:
                 st.write(f"Values that could not be converted: {failed}")
 
                 if failed:
-                    st.warning(
-                        "Some values could not be converted and are now missing."
-                    )
+                    st.warning("Some values could not be converted and are now missing.")
 
                 st.dataframe(converted_df.head(10), width="stretch")
 
@@ -396,6 +388,110 @@ if uploaded_file is not None:
 
         except (ValueError, TypeError, OverflowError) as e:
             st.error(f"Conversion failed: {e}")
+
+    # Combined cleaning workflow
+
+    st.header("Clean Entire Dataset")
+
+    st.write("Choose the cleaning operations you want to apply together.")
+
+    remove_duplicates = st.checkbox("Remove duplicate rows")
+
+    if remove_duplicates:
+        duplicate_choice = st.radio(
+            "Keep which duplicate?",
+            ["First", "Last"],
+            horizontal=True,
+            key="combined_duplicate_choice"
+        )
+
+    missing_choice = st.selectbox(
+        "How should missing values be handled?",
+        [
+            "Do nothing",
+            "Remove rows with missing values",
+            "Fill numerical values with mean",
+            "Fill numerical values with median",
+            "Fill all columns with mode"
+        ],
+        key="combined_missing_choice"
+    )
+
+    remove_columns = st.multiselect(
+        "Columns to remove",
+        df.columns,
+        key="combined_remove_columns"
+    )
+
+    if st.button("Apply cleaning operations"):
+        cleaned_df = df.copy()
+
+        original_rows = len(cleaned_df)
+        original_columns = len(cleaned_df.columns)
+
+        if remove_duplicates:
+            keep = "first" if duplicate_choice == "First" else "last"
+            cleaned_df = cleaned_df.drop_duplicates(keep=keep)
+
+        if missing_choice == "Remove rows with missing values":
+            cleaned_df = cleaned_df.dropna()
+
+        elif missing_choice == "Fill numerical values with mean":
+            for column in cleaned_df.select_dtypes(include="number").columns:
+                if cleaned_df[column].notna().any():
+                    cleaned_df[column] = cleaned_df[column].fillna(
+                        cleaned_df[column].mean()
+                    )
+
+        elif missing_choice == "Fill numerical values with median":
+            for column in cleaned_df.select_dtypes(include="number").columns:
+                if cleaned_df[column].notna().any():
+                    cleaned_df[column] = cleaned_df[column].fillna(
+                        cleaned_df[column].median()
+                    )
+
+        elif missing_choice == "Fill all columns with mode":
+            for column in cleaned_df.columns:
+                mode = cleaned_df[column].mode()
+
+                if not mode.empty:
+                    cleaned_df[column] = cleaned_df[column].fillna(mode.iloc[0])
+
+        if remove_columns:
+            cleaned_df = cleaned_df.drop(columns=remove_columns)
+
+        st.session_state["combined_cleaned_df"] = cleaned_df
+        st.session_state["combined_cleaning_summary"] = {
+            "original_rows": original_rows,
+            "remaining_rows": len(cleaned_df),
+            "original_columns": original_columns,
+            "remaining_columns": len(cleaned_df.columns)
+        }
+
+    if "combined_cleaned_df" in st.session_state:
+        cleaned_df = st.session_state["combined_cleaned_df"]
+        summary = st.session_state["combined_cleaning_summary"]
+
+        st.subheader("Cleaning Summary")
+
+        col1, col2, col3 = st.columns(3)
+        col1.metric("Rows Removed", summary["original_rows"] - summary["remaining_rows"])
+        col2.metric(
+            "Columns Removed",
+            summary["original_columns"] - summary["remaining_columns"]
+        )
+        col3.metric("Remaining Missing Values", int(cleaned_df.isna().sum().sum()))
+
+        st.subheader("Final Dataset")
+        st.dataframe(cleaned_df, width="stretch")
+
+        st.download_button(
+            "Download Final Cleaned Dataset",
+            cleaned_df.to_csv(index=False).encode("utf-8"),
+            "final_cleaned_dataset.csv",
+            "text/csv",
+            key="download_combined_cleaned"
+        )
 
     st.divider()
     st.write("Dataset analysis finished.")
