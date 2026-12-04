@@ -5,437 +5,400 @@ import matplotlib.pyplot as plt
 st.set_page_config(page_title="Dataset Analyzer", layout="wide")
 
 st.title("Dataset Analyzer")
-st.write("A simple tool to explore and clean CSV datasets.")
 
-uploaded_file = st.file_uploader("Upload your CSV file", type=["csv"])
+uploaded_file = st.file_uploader("Upload a CSV file", type=["csv"])
 
 if uploaded_file is not None:
     try:
         try:
-            df = pd.read_csv(uploaded_file, encoding="utf-8")
+            df = pd.read_csv(uploaded_file)
         except UnicodeDecodeError:
             uploaded_file.seek(0)
             df = pd.read_csv(uploaded_file, encoding="latin-1")
 
-        if df.empty or len(df.columns) == 0:
-            st.warning("The uploaded file does not contain any data.")
-            st.stop()
+    except (pd.errors.EmptyDataError, pd.errors.ParserError, UnicodeError) as e:
+        st.error(f"Could not read the CSV file: {e}")
+        st.stop()
+    except Exception as e:
+        st.error(f"Something went wrong: {e}")
+        st.stop()
 
-        st.success("File uploaded successfully.")
+    if df.empty or len(df.columns) == 0:
+        st.warning("The uploaded file does not contain any data.")
+        st.stop()
 
-        # Dataset Preview
-        st.subheader("First Look at the Data")
-        st.dataframe(df.head(10), width="stretch")
+    st.success("CSV file uploaded.")
 
-        # Dataset Overview
-        st.subheader("Dataset Information")
+    st.header("Dataset Overview")
 
-        numerical_columns = df.select_dtypes(include="number").columns.tolist()
-        categorical_columns = df.select_dtypes(
-            include=["object", "category"]
-        ).columns.tolist()
+    col1, col2, col3, col4 = st.columns(4)
+    col1.metric("Rows", df.shape[0])
+    col2.metric("Columns", df.shape[1])
+    col3.metric("Missing Values", int(df.isna().sum().sum()))
+    col4.metric("Duplicate Rows", int(df.duplicated().sum()))
 
-        total_missing = df.isnull().sum().sum()
-        duplicate_count = df.duplicated().sum()
-        memory_mb = df.memory_usage(deep=True).sum() / (1024 * 1024)
+    st.subheader("Preview")
+    st.dataframe(df.head(10), width="stretch")
 
-        col1, col2, col3 = st.columns(3)
-        col1.metric("Rows", df.shape[0])
-        col2.metric("Columns", df.shape[1])
-        col3.metric("Duplicate Rows", duplicate_count)
+    st.header("Column Details")
 
-        col4, col5, col6 = st.columns(3)
-        col4.metric("Numerical Columns", len(numerical_columns))
-        col5.metric("Categorical Columns", len(categorical_columns))
-        col6.metric("Missing Values", total_missing)
+    column_info = pd.DataFrame({
+        "Data Type": df.dtypes.astype(str),
+        "Filled Values": df.notna().sum(),
+        "Missing Values": df.isna().sum(),
+        "Unique Values": df.nunique()
+    })
 
-        st.write(f"**Dataset Memory Usage:** {memory_mb:.2f} MB")
+    st.dataframe(column_info, width="stretch")
 
-        # Column Details
-        st.subheader("Column Details")
+    st.header("Statistical Summary")
+    st.dataframe(df.describe(include="all").transpose(), width="stretch")
 
-        column_info = pd.DataFrame({
-            "Column": df.columns,
-            "Data Type": df.dtypes.astype(str).values,
-            "Filled Values": df.count().values,
-            "Missing Values": df.isnull().sum().values
-        })
+    st.header("Missing Values")
 
-        st.dataframe(column_info, width="stretch")
+    missing = df.isna().sum()
+    missing = missing[missing > 0]
 
-        # Statistical Summary
-        st.subheader("Statistical Summary")
-
-        numeric_data = df.select_dtypes(include="number")
-
-        if not numeric_data.empty:
-            st.dataframe(numeric_data.describe().round(2), width="stretch")
-        else:
-            st.info("No numerical columns found.")
-
-        # Missing Values Analysis
-        st.subheader("Missing Values Analysis")
-
-        missing_count = df.isnull().sum()
-        missing_percentage = (missing_count / len(df)) * 100
-
+    if missing.empty:
+        st.write("No missing values found.")
+    else:
         missing_info = pd.DataFrame({
-            "Column": df.columns,
-            "Missing Values": missing_count.values,
-            "Missing Percentage": missing_percentage.round(2).values
+            "Column": missing.index,
+            "Missing Values": missing.values,
+            "Percentage": (missing.values / len(df) * 100).round(2)
         })
-
         st.dataframe(missing_info, width="stretch")
 
-        if total_missing == 0:
-            st.success("No missing values found.")
-        else:
-            st.warning(f"Total missing values: {total_missing}")
+    st.header("Duplicate Records")
 
-        # Duplicate Records Analysis
-        st.subheader("Duplicate Records")
+    duplicate_rows = df[df.duplicated(keep=False)]
 
-        duplicate_rows = df[df.duplicated()]
+    st.write(f"Duplicate records found: {df.duplicated().sum()}")
 
-        if duplicate_rows.empty:
-            st.success("No duplicate records found.")
-        else:
-            st.write(f"Duplicate records: {len(duplicate_rows)}")
-            st.dataframe(duplicate_rows, width="stretch")
+    if not duplicate_rows.empty:
+        st.dataframe(duplicate_rows, width="stretch")
 
-        # Duplicate Records Cleaning
-        st.subheader("Remove Duplicate Records")
+    st.header("Unique Values")
 
-        if duplicate_count > 0:
-            keep_option = st.radio(
-                "Which occurrence should be kept?",
-                ["First occurrence", "Last occurrence"],
-                horizontal=True
-            )
+    unique_column = st.selectbox(
+        "Choose a column",
+        df.columns,
+        key="unique_column"
+    )
 
-            keep_value = "first" if keep_option == "First occurrence" else "last"
+    st.write(f"Unique values: {df[unique_column].nunique()}")
+    st.write(df[unique_column].value_counts(dropna=False).head(20))
 
-            duplicate_cleaned_df = df.drop_duplicates(keep=keep_value)
+    numerical_columns = df.select_dtypes(include="number").columns.tolist()
+    categorical_columns = df.select_dtypes(
+        include=["object", "category", "string"]
+    ).columns.tolist()
 
-            clean_col1, clean_col2, clean_col3 = st.columns(3)
-            clean_col1.metric("Original Rows", len(df))
-            clean_col2.metric("Duplicates Removed", len(df) - len(duplicate_cleaned_df))
-            clean_col3.metric("Cleaned Rows", len(duplicate_cleaned_df))
+    st.header("Numerical Data")
 
-            st.dataframe(duplicate_cleaned_df.head(10), width="stretch")
-
-            st.download_button(
-                "Download Duplicate-Free CSV",
-                data=duplicate_cleaned_df.to_csv(index=False).encode("utf-8"),
-                file_name="duplicate_free_dataset.csv",
-                mime="text/csv"
-            )
-        else:
-            st.info("No duplicates available to remove.")
-
-        # Missing Values Cleaning
-        st.subheader("Missing Values Cleaning")
-
-        missing_col1, missing_col2 = st.columns(2)
-        missing_col1.metric("Missing Values", total_missing)
-        missing_col2.metric(
-            "Columns with Missing Values",
-            (df.isnull().sum() > 0).sum()
+    if numerical_columns:
+        selected_column = st.selectbox(
+            "Choose a numerical column",
+            numerical_columns,
+            key="numerical_column"
         )
 
-        if total_missing > 0:
-            cleaning_option = st.selectbox(
-                "Choose a missing values cleaning method",
-                [
-                    "Remove rows with missing values",
-                    "Fill numerical values with Mean",
-                    "Fill numerical values with Median",
-                    "Fill missing values with Mode"
+        bins = st.slider("Histogram bins", 5, 50, 20)
+
+        values = df[selected_column].dropna()
+
+        if not values.empty:
+            fig, ax = plt.subplots()
+            ax.hist(values, bins=bins)
+            ax.axvline(values.mean(), linestyle="--", label="Mean")
+            ax.axvline(values.median(), linestyle=":", label="Median")
+            ax.set_xlabel(selected_column)
+            ax.set_ylabel("Frequency")
+            ax.legend()
+            st.pyplot(fig)
+            plt.close(fig)
+    else:
+        st.info("No numerical columns available.")
+
+    st.header("Categorical Data")
+
+    if categorical_columns:
+        selected_category = st.selectbox(
+            "Choose a categorical column",
+            categorical_columns,
+            key="category_column"
+        )
+
+        category_limit = st.slider("Categories to show", 5, 30, 10)
+
+        orientation = st.radio(
+            "Chart style",
+            ["Vertical", "Horizontal"],
+            horizontal=True
+        )
+
+        counts = df[selected_category].value_counts().head(category_limit)
+
+        fig, ax = plt.subplots()
+
+        if orientation == "Vertical":
+            counts.plot(kind="bar", ax=ax)
+        else:
+            counts.plot(kind="barh", ax=ax)
+
+        ax.set_title(selected_category)
+        ax.set_ylabel("Count")
+        st.pyplot(fig)
+        plt.close(fig)
+    else:
+        st.info("No categorical columns available.")
+
+    st.header("Correlation")
+
+    if len(numerical_columns) >= 2:
+        st.dataframe(df[numerical_columns].corr(), width="stretch")
+
+        heatmap_columns = st.multiselect(
+            "Columns for heatmap",
+            numerical_columns,
+            default=numerical_columns[:min(8, len(numerical_columns))]
+        )
+
+        if len(heatmap_columns) >= 2:
+            fig, ax = plt.subplots(figsize=(8, 5))
+            matrix = df[heatmap_columns].corr()
+
+            chart = ax.imshow(matrix, cmap="coolwarm", vmin=-1, vmax=1)
+
+            ax.set_xticks(range(len(heatmap_columns)))
+            ax.set_yticks(range(len(heatmap_columns)))
+            ax.set_xticklabels(heatmap_columns, rotation=45, ha="right")
+            ax.set_yticklabels(heatmap_columns)
+
+            fig.colorbar(chart)
+            fig.tight_layout()
+            st.pyplot(fig)
+            plt.close(fig)
+    else:
+        st.info("At least two numerical columns are needed for correlation.")
+
+    st.header("Filter Dataset")
+
+    filter_columns = st.multiselect(
+        "Choose columns to filter",
+        df.columns,
+        key="filter_columns"
+    )
+
+    filtered_df = df.copy()
+
+    for i, column in enumerate(filter_columns):
+        st.subheader(column)
+
+        if pd.api.types.is_numeric_dtype(df[column]):
+            values = df[column].dropna()
+
+            if not values.empty and values.min() < values.max():
+                selected_range = st.slider(
+                    f"Value range for {column}",
+                    float(values.min()),
+                    float(values.max()),
+                    (float(values.min()), float(values.max())),
+                    key=f"filter_range_{i}"
+                )
+
+                filtered_df = filtered_df[
+                    filtered_df[column].between(*selected_range) |
+                    filtered_df[column].isna()
                 ]
-            )
 
-            cleaned_missing_df = df.copy()
-
-            if cleaning_option == "Remove rows with missing values":
-                cleaned_missing_df = cleaned_missing_df.dropna()
-
-            elif cleaning_option == "Fill numerical values with Mean":
-                for column in numerical_columns:
-                    if cleaned_missing_df[column].isnull().any():
-                        cleaned_missing_df[column] = cleaned_missing_df[column].fillna(
-                            cleaned_missing_df[column].mean()
-                        )
-
-            elif cleaning_option == "Fill numerical values with Median":
-                for column in numerical_columns:
-                    if cleaned_missing_df[column].isnull().any():
-                        cleaned_missing_df[column] = cleaned_missing_df[column].fillna(
-                            cleaned_missing_df[column].median()
-                        )
-
-            else:
-                for column in cleaned_missing_df.columns:
-                    if cleaned_missing_df[column].isnull().any():
-                        mode_values = cleaned_missing_df[column].mode()
-                        if not mode_values.empty:
-                            cleaned_missing_df[column] = cleaned_missing_df[column].fillna(
-                                mode_values[0]
-                            )
-
-            st.write("### Cleaned Dataset Preview")
-            st.dataframe(cleaned_missing_df.head(10), width="stretch")
-
-            st.metric(
-                "Remaining Missing Values",
-                cleaned_missing_df.isnull().sum().sum()
-            )
-
-            st.download_button(
-                "Download Dataset After Missing Values Cleaning",
-                data=cleaned_missing_df.to_csv(index=False).encode("utf-8"),
-                file_name="missing_values_cleaned.csv",
-                mime="text/csv"
-            )
         else:
-            st.success("No missing values found!")
+            options = df[column].dropna().unique().tolist()
 
-        # Remove Unwanted Columns
-        st.subheader("Remove Unwanted Columns")
-
-        columns_to_remove = st.multiselect(
-            "Select columns you want to remove",
-            df.columns.tolist()
-        )
-
-        if columns_to_remove:
-            columns_cleaned_df = df.drop(columns=columns_to_remove)
-
-            col1, col2, col3 = st.columns(3)
-            col1.metric("Original Columns", len(df.columns))
-            col2.metric("Removed Columns", len(columns_to_remove))
-            col3.metric("Remaining Columns", len(columns_cleaned_df.columns))
-
-            st.write("### Updated Dataset Preview")
-            st.dataframe(columns_cleaned_df.head(10), width="stretch")
-
-            st.download_button(
-                "Download Dataset Without Selected Columns",
-                data=columns_cleaned_df.to_csv(index=False).encode("utf-8"),
-                file_name="columns_cleaned_dataset.csv",
-                mime="text/csv"
-            )
-        else:
-            st.info("Select columns above to remove them from a separate dataset copy.")
-
-        # Unique Values Analysis
-        st.subheader("Unique Values Analysis")
-
-        unique_info = pd.DataFrame({
-            "Column": df.columns,
-            "Unique Values": df.nunique().values
-        })
-
-        st.dataframe(unique_info, width="stretch")
-
-        # Numerical Column Selection
-        st.subheader("Numerical Column Selection")
-
-        if numerical_columns:
-            selected_columns = st.multiselect(
-                "Select numerical columns",
-                numerical_columns,
-                default=numerical_columns
+            selected_values = st.multiselect(
+                f"Values for {column}",
+                options,
+                default=options,
+                key=f"filter_values_{i}"
             )
 
-            if selected_columns:
-                selected_column = st.selectbox(
-                    "Choose a column for histogram",
-                    selected_columns
+            filtered_df = filtered_df[
+                filtered_df[column].isin(selected_values) |
+                filtered_df[column].isna()
+            ]
+
+    st.write(f"Rows after filtering: {len(filtered_df)}")
+    st.dataframe(filtered_df, width="stretch")
+
+    st.download_button(
+        "Download filtered CSV",
+        filtered_df.to_csv(index=False).encode("utf-8"),
+        "filtered_dataset.csv",
+        "text/csv"
+    )
+
+    st.header("Remove Duplicate Rows")
+
+    keep_option = st.radio(
+        "Which copy should be kept?",
+        ["First", "Last"],
+        horizontal=True
+    )
+
+    duplicate_cleaned = df.drop_duplicates(
+        keep="first" if keep_option == "First" else "last"
+    )
+
+    st.write(f"Rows removed: {len(df) - len(duplicate_cleaned)}")
+    st.dataframe(duplicate_cleaned.head(10), width="stretch")
+
+    st.download_button(
+        "Download without duplicates",
+        duplicate_cleaned.to_csv(index=False).encode("utf-8"),
+        "duplicate_free_dataset.csv",
+        "text/csv"
+    )
+
+    st.header("Handle Missing Values")
+
+    missing_method = st.selectbox(
+        "Choose a method",
+        [
+            "Drop rows with missing values",
+            "Fill numerical values with mean",
+            "Fill numerical values with median",
+            "Fill all columns with mode"
+        ]
+    )
+
+    missing_cleaned = df.copy()
+
+    if missing_method == "Drop rows with missing values":
+        missing_cleaned = missing_cleaned.dropna()
+
+    elif missing_method == "Fill numerical values with mean":
+        for column in numerical_columns:
+            if missing_cleaned[column].notna().any():
+                missing_cleaned[column] = missing_cleaned[column].fillna(
+                    missing_cleaned[column].mean()
                 )
 
-                # Histogram Visualization
-                st.subheader("Histogram Visualization")
+    elif missing_method == "Fill numerical values with median":
+        for column in numerical_columns:
+            if missing_cleaned[column].notna().any():
+                missing_cleaned[column] = missing_cleaned[column].fillna(
+                    missing_cleaned[column].median()
+                )
 
-                bin_count = st.slider("Select number of bins", 5, 50, 20)
+    else:
+        for column in missing_cleaned.columns:
+            mode = missing_cleaned[column].mode()
 
-                histogram_data = df[selected_column].dropna()
+            if not mode.empty:
+                missing_cleaned[column] = missing_cleaned[column].fillna(
+                    mode.iloc[0]
+                )
 
-                if not histogram_data.empty:
-                    fig, ax = plt.subplots(figsize=(9, 5))
+    st.write(
+        f"Missing values remaining: {missing_cleaned.isna().sum().sum()}"
+    )
+    st.dataframe(missing_cleaned.head(10), width="stretch")
 
-                    ax.hist(histogram_data, bins=bin_count, edgecolor="black", alpha=0.7)
-                    ax.axvline(histogram_data.mean(), linestyle="--", linewidth=2,
-                               label=f"Mean: {histogram_data.mean():.2f}")
-                    ax.axvline(histogram_data.median(), linestyle="-.", linewidth=2,
-                               label=f"Median: {histogram_data.median():.2f}")
+    st.download_button(
+        "Download cleaned CSV",
+        missing_cleaned.to_csv(index=False).encode("utf-8"),
+        "missing_values_cleaned.csv",
+        "text/csv"
+    )
 
-                    ax.set_title(f"Distribution of {selected_column}")
-                    ax.set_xlabel(selected_column)
-                    ax.set_ylabel("Frequency")
-                    ax.legend()
+    st.header("Remove Columns")
 
-                    plt.tight_layout()
-                    st.pyplot(fig)
-                    plt.close(fig)
-            else:
-                st.info("Please select at least one numerical column.")
-        else:
-            st.info("No numerical columns available.")
+    columns_to_remove = st.multiselect(
+        "Select columns to remove",
+        df.columns,
+        key="columns_to_remove"
+    )
 
-        # Categorical Data Visualization
-        st.subheader("Categorical Data Visualization")
+    columns_cleaned = df.drop(columns=columns_to_remove)
 
-        if categorical_columns:
-            selected_category = st.selectbox(
-                "Choose a categorical column",
-                categorical_columns
-            )
+    st.write(f"Columns remaining: {len(columns_cleaned.columns)}")
+    st.dataframe(columns_cleaned.head(10), width="stretch")
 
-            category_limit = st.slider("Number of categories to display", 5, 30, 15)
+    st.download_button(
+        "Download dataset without selected columns",
+        columns_cleaned.to_csv(index=False).encode("utf-8"),
+        "columns_cleaned_dataset.csv",
+        "text/csv"
+    )
 
-            chart_orientation = st.radio(
-                "Choose chart orientation",
-                ["Vertical", "Horizontal"],
-                horizontal=True
-            )
+    st.header("Change Column Data Type")
 
-            category_counts = df[selected_category].value_counts().head(category_limit)
+    dtype_column = st.selectbox(
+        "Select a column",
+        df.columns,
+        key="dtype_column"
+    )
 
-            if not category_counts.empty:
-                fig, ax = plt.subplots(figsize=(9, 5))
+    new_type = st.selectbox(
+        "Convert into",
+        ["Text", "Integer", "Float", "Date/Datetime", "Category"]
+    )
 
-                if chart_orientation == "Vertical":
-                    category_counts.plot(kind="bar", ax=ax, edgecolor="black")
-                    ax.set_xlabel(selected_category)
-                    ax.set_ylabel("Count")
-                    plt.xticks(rotation=45, ha="right")
+    if st.button("Convert column"):
+        converted_df = df.copy()
+        original = converted_df[dtype_column].copy()
+
+        try:
+            if new_type == "Text":
+                converted = original.astype("string")
+
+            elif new_type == "Integer":
+                numeric = pd.to_numeric(original, errors="coerce")
+                valid_numbers = numeric.dropna()
+
+                if not (valid_numbers % 1 == 0).all():
+                    st.error("This column has decimal values. Choose Float instead.")
+                    converted = None
                 else:
-                    category_counts.sort_values().plot(kind="barh", ax=ax, edgecolor="black")
-                    ax.set_xlabel("Count")
-                    ax.set_ylabel(selected_category)
+                    converted = numeric.astype("Int64")
 
-                ax.set_title(f"Distribution of {selected_category}")
-                plt.tight_layout()
-                st.pyplot(fig)
-                plt.close(fig)
-        else:
-            st.info("No categorical columns found.")
+            elif new_type == "Float":
+                converted = pd.to_numeric(original, errors="coerce")
 
-        # Correlation Analysis
-        st.subheader("Correlation Analysis")
+            elif new_type == "Date/Datetime":
+                converted = pd.to_datetime(original, errors="coerce")
 
-        if len(numerical_columns) >= 2:
-            correlation = df[numerical_columns].corr()
-            st.dataframe(correlation.round(2), width="stretch")
-
-            # Correlation Heatmap
-            st.subheader("Correlation Heatmap")
-
-            heatmap_columns = st.multiselect(
-                "Select columns for heatmap",
-                numerical_columns,
-                default=numerical_columns
-            )
-
-            if len(heatmap_columns) >= 2:
-                heatmap_data = df[heatmap_columns].corr()
-                column_count = len(heatmap_columns)
-
-                fig, ax = plt.subplots(figsize=(max(7, column_count * 0.8), max(7, column_count * 0.8)))
-
-                heatmap = ax.imshow(heatmap_data, cmap="coolwarm", vmin=-1, vmax=1)
-
-                ax.set_xticks(range(column_count))
-                ax.set_yticks(range(column_count))
-                ax.set_xticklabels(heatmap_columns, rotation=45, ha="right")
-                ax.set_yticklabels(heatmap_columns)
-
-                if column_count <= 10:
-                    for i in range(column_count):
-                        for j in range(column_count):
-                            value = heatmap_data.iloc[i, j]
-                            label = "N/A" if pd.isna(value) else f"{value:.2f}"
-                            ax.text(j, i, label, ha="center", va="center")
-
-                fig.colorbar(heatmap, ax=ax, label="Correlation")
-                ax.set_title("Correlation Heatmap")
-
-                plt.tight_layout()
-                st.pyplot(fig)
-                plt.close(fig)
             else:
-                st.info("Select at least two columns for the heatmap.")
-        else:
-            st.info("At least two numerical columns are required.")
+                converted = original.astype("category")
 
-        # Dataset Filtering
-        st.subheader("Dataset Filtering")
+            if converted is not None:
+                converted_df[dtype_column] = converted
 
-        filtered_df = df.copy()
+                failed = int((original.notna() & converted.isna()).sum())
 
-        filter_columns = st.multiselect(
-            "Select columns to filter",
-            df.columns.tolist()
-        )
+                st.write(f"Previous type: {original.dtype}")
+                st.write(f"New type: {converted.dtype}")
+                st.write(f"Values that could not be converted: {failed}")
 
-        for column in filter_columns:
-            st.write(f"**Filter: {column}**")
+                if failed:
+                    st.warning(
+                        "Some values could not be converted and are now missing."
+                    )
 
-            if column in numerical_columns:
-                valid_values = pd.to_numeric(df[column], errors="coerce").dropna()
+                st.dataframe(converted_df.head(10), width="stretch")
 
-                if not valid_values.empty:
-                    min_value = float(valid_values.min())
-                    max_value = float(valid_values.max())
-
-                    if min_value < max_value:
-                        selected_range = st.slider(
-                            f"Select range for {column}",
-                            min_value=min_value,
-                            max_value=max_value,
-                            value=(min_value, max_value),
-                            key=f"range_{column}"
-                        )
-
-                        filtered_df = filtered_df[
-                            filtered_df[column].between(selected_range[0], selected_range[1])
-                        ]
-            else:
-                available_values = df[column].dropna().unique().tolist()
-
-                selected_values = st.multiselect(
-                    f"Select values for {column}",
-                    available_values,
-                    default=available_values,
-                    key=f"values_{column}"
+                st.download_button(
+                    "Download converted CSV",
+                    converted_df.to_csv(index=False).encode("utf-8"),
+                    "converted_dataset.csv",
+                    "text/csv"
                 )
 
-                filtered_df = filtered_df[filtered_df[column].isin(selected_values)]
+        except (ValueError, TypeError, OverflowError) as e:
+            st.error(f"Conversion failed: {e}")
 
-        include_missing = st.checkbox(
-            "Include rows with missing values in selected filter columns"
-        )
+    st.divider()
+    st.write("Dataset analysis finished.")
 
-        if include_missing and filter_columns:
-            missing_rows = df[filter_columns].isna().any(axis=1)
-            filtered_df = pd.concat([filtered_df, df[missing_rows]]).drop_duplicates()
-
-        st.write("Filtered Rows:", len(filtered_df))
-        st.dataframe(filtered_df, width="stretch")
-
-        # Download Filtered Dataset
-        st.subheader("Download Filtered Dataset")
-
-        st.download_button(
-            "Download Filtered CSV",
-            data=filtered_df.to_csv(index=False).encode("utf-8"),
-            file_name="filtered_dataset.csv",
-            mime="text/csv"
-        )
-
-    except pd.errors.EmptyDataError:
-        st.error("The uploaded CSV file is empty.")
-    except pd.errors.ParserError:
-        st.error("The CSV file contains invalid formatting.")
-    except Exception as e:
-        st.error(f"An unexpected error occurred: {e}")
+else:
+    st.info("Upload a CSV file to get started.")
