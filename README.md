@@ -1,124 +1,90 @@
 # Dataset Analyzer
 
-A simple and interactive web application built with Python and Streamlit that helps users analyze CSV datasets. It provides useful information about the dataset, identifies data quality issues, creates visualizations, and allows users to filter and download data.
+A Python-based web application built with Streamlit that helps users upload, explore, visualize, filter, and clean CSV datasets.
 
 ## Features
 
-### 1. CSV File Upload
-- Upload CSV files directly through the application.
-- Handles different text encodings.
-- Displays helpful error messages for invalid or empty files.
+### 1. Dataset Overview
+- Upload CSV files.
+- Preview uploaded datasets.
+- View total rows and columns.
+- Check missing values and duplicate records.
+- View column data types and memory usage.
 
-### 2. Dataset Preview
-- View the uploaded dataset in a tabular format.
-- Get a quick look at the first few rows.
+### 2. Data Analysis
+- Generate statistical summaries.
+- View unique values in individual columns.
+- Identify missing values with percentages.
+- Analyze duplicate records.
 
-### 3. Dataset Overview
-- Total number of rows and columns.
-- Number of numerical and categorical columns.
-- Total missing values.
-- Number of duplicate records.
-- Dataset memory usage.
+### 3. Data Visualization
+- Generate histograms for numerical columns.
+- Adjust histogram bins.
+- Display mean and median reference lines.
+- Create charts for categorical columns.
+- Choose vertical or horizontal chart layouts.
+- Generate correlation tables and heatmaps.
 
-### 4. Column Information
-- View column names and data types.
-- Check non-null values in each column.
-- Identify missing data.
+### 4. Dataset Filtering
+- Filter datasets using multiple columns.
+- Apply numerical range filters.
+- Select categorical values.
+- Preview and download filtered datasets.
 
-### 5. Statistical Summary
-- Generate descriptive statistics for numerical columns.
-- Understand count, mean, standard deviation, minimum, maximum, and other statistical values.
-
-### 6. Missing Values Analysis
-- Identify missing values in each column.
-- Understand the extent of missing data.
-
-### 7. Duplicate Records Analysis
-- Find duplicate rows in the dataset.
-- View the total number of duplicate records.
-
-### 8. Unique Values Analysis
-- Explore the number of unique values in each column.
-- Understand the variety of values present in the dataset.
-
-### 9. Data Visualization
-- Select numerical columns for visualization.
-- Generate histograms with adjustable bin counts.
-- Display mean and median values on numerical charts.
-- Visualize categorical data using bar charts.
-- Choose between horizontal and vertical chart orientations.
-- Control the number of categories displayed.
-
-### 10. Correlation Analysis
-- Calculate correlations between numerical columns.
-- Generate a correlation heatmap.
-- Improve heatmap readability for easier interpretation.
-
-### 11. Dataset Filtering
-- Apply filters to multiple columns.
-- Filter numerical columns using value ranges.
-- Filter categorical columns using selected values.
-- View the filtered dataset.
-
-### 12. Download Filtered Data
-- Download the filtered dataset as a CSV file.
-- Use the downloaded data for further analysis.
+### 5. Data Cleaning
+- Remove duplicate records while keeping the first or last occurrence.
+- Handle missing values using different methods:
+  - Remove rows containing missing values.
+  - Fill numerical values using mean.
+  - Fill numerical values using median.
+  - Fill missing values using mode.
+- Remove unwanted columns.
+- Convert column data types into text, integer, float, date/datetime, or category.
+- Apply multiple cleaning operations together using the combined cleaning workflow.
+- Preview and download cleaned datasets.
 
 ## Technologies Used
 
-- **Python** – Main programming language
-- **Streamlit** – Web application framework
-- **Pandas** – Data processing and analysis
-- **Matplotlib** – Data visualization
-
-## Project Structure
-
-```text
-dataset-analyzer/
-│
-├── app.py
-├── requirements.txt
-├── README.md
-└── .gitignore
-```
+- Python
+- Streamlit
+- Pandas
+- Matplotlib
 
 ## Installation and Setup
 
-Follow these steps to run the project locally.
+1. Clone the repository:
 
-### 1. Clone the Repository
+   ```bash
+   git clone https://github.com/sharmaparth2502/dataset-analyzer.git
+   ```
 
-```bash
-git clone https://github.com/sharmaparth2502/dataset-analyzer.git
-```
+2. Open the project folder:
 
-### 2. Open the Project Folder
+   ```bash
+   cd dataset-analyzer
+   ```
 
-```bash
-cd dataset-analyzer
-```
+3. Create a virtual environment:
 
-### 3. Create a Virtual Environment
+   ```bash
+   python -m venv venv
+   ```
 
-```bash
-python -m venv venv
-```
+4. Activate the virtual environment on Windows:
 
-### 4. Activate the Virtual Environment
+   ```bash
+   venv\Scripts\activate
+   ```
 
-For Windows PowerShell:
+5. Install the required libraries:
 
-```powershell
-.\venv\Scripts\Activate.ps1
-```
+   ```bash
+   pip install streamlit pandas matplotlib
+   ```
 
-### 5. Install Dependencies
+## Run the Application
 
-```bash
-pip install -r requirements.txt
-```
-
-### 6. Run the Application
+Start the Streamlit application using:
 
 ```bash
 streamlit run app.py
@@ -128,29 +94,16 @@ The application will open in your default web browser.
 
 ## How to Use
 
-1. Open the Dataset Analyzer application.
-2. Upload a CSV file.
-3. Explore the dataset preview and overview.
-4. Check column information and statistical summaries.
-5. Analyze missing values, duplicates, and unique values.
-6. Generate visualizations and correlation heatmaps.
-7. Apply filters to explore specific data.
-8. Download the filtered dataset if required.
+1. Start the application.
+2. Upload a CSV dataset.
+3. Explore the dataset overview and column information.
+4. Analyze numerical and categorical data.
+5. Create visualizations and apply filters.
+6. Use the available cleaning tools.
+7. Download the filtered or cleaned dataset.
 
-## Future Improvements
+## Project Goal
 
-- Data cleaning options.
-- More advanced visualizations.
-- Improved user interface.
-- Support for additional dataset formats.
-- More detailed analysis and reporting.
+The goal of this project is to make basic data analysis and data cleaning easier through a simple, interactive interface.
 
-## Author
-
-**Parth Sharma**
-
-GitHub: [sharmaparth2502](https://github.com/sharmaparth2502)
-
----
-
-This project is being developed as a learning project to improve practical skills in Python, data analysis, and application development.
+This project is being developed incrementally as a practical Python and data analysis learning project.
