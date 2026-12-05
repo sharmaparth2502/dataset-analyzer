@@ -207,12 +207,55 @@ if uploaded_file is not None:
             fig.tight_layout()
             st.pyplot(fig)
             plt.close(fig)
-
             st.write(f"Data points displayed: {len(scatter_data)}")
         else:
             st.info("No valid data available for this comparison.")
     else:
         st.info("At least two numerical columns are needed for scatter plots.")
+
+    # Pairwise Numerical Comparison
+    st.header("Pairwise Numerical Comparison")
+
+    if len(numerical_columns) >= 2:
+        comparison_columns = st.multiselect(
+            "Select numerical columns to compare",
+            numerical_columns,
+            default=numerical_columns[:min(4, len(numerical_columns))],
+            key="pairwise_columns"
+        )
+
+        if len(comparison_columns) >= 2:
+            comparison_data = df[comparison_columns].agg(
+                ["count", "mean", "median", "std", "min", "max"]
+            ).transpose()
+
+            comparison_data = comparison_data.round(2)
+
+            st.subheader("Numerical Comparison Summary")
+            st.dataframe(comparison_data, width="stretch")
+
+            metric_choice = st.selectbox(
+                "Choose a metric to compare",
+                ["mean", "median", "std", "min", "max"],
+                key="pairwise_metric"
+            )
+
+            fig, ax = plt.subplots(figsize=(10, 5))
+            comparison_data[metric_choice].plot(
+                kind="bar", ax=ax
+            )
+            ax.set_title(f"{metric_choice.capitalize()} Comparison")
+            ax.set_xlabel("Columns")
+            ax.set_ylabel(metric_choice.capitalize())
+            ax.tick_params(axis="x", rotation=30)
+            ax.grid(axis="y", linestyle="--", alpha=0.4)
+            fig.tight_layout()
+            st.pyplot(fig)
+            plt.close(fig)
+        else:
+            st.info("Select at least two numerical columns.")
+    else:
+        st.info("At least two numerical columns are needed for comparison.")
 
     st.header("Correlation")
     if len(numerical_columns) >= 2:
