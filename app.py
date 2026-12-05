@@ -92,25 +92,15 @@ if uploaded_file is not None:
     )
 
     chart_width = st.slider(
-        "Chart width",
-        min_value=5,
-        max_value=16,
-        value=10,
-        key="custom_chart_width"
+        "Chart width", 5, 16, 10, key="custom_chart_width"
     )
 
     chart_height = st.slider(
-        "Chart height",
-        min_value=3,
-        max_value=10,
-        value=5,
-        key="custom_chart_height"
+        "Chart height", 3, 10, 5, key="custom_chart_height"
     )
 
     show_grid = st.checkbox(
-        "Show chart grid",
-        value=True,
-        key="custom_chart_grid"
+        "Show chart grid", value=True, key="custom_chart_grid"
     )
 
     # Numerical Data
@@ -127,9 +117,7 @@ if uploaded_file is not None:
         values = df[selected_column].dropna()
 
         if not values.empty:
-            fig, ax = plt.subplots(
-                figsize=(chart_width, chart_height)
-            )
+            fig, ax = plt.subplots(figsize=(chart_width, chart_height))
             ax.hist(values, bins=bins)
             ax.axvline(values.mean(), linestyle="--", label="Mean")
             ax.axvline(values.median(), linestyle=":", label="Median")
@@ -167,9 +155,7 @@ if uploaded_file is not None:
 
         counts = df[selected_category].value_counts().head(category_limit)
 
-        fig, ax = plt.subplots(
-            figsize=(chart_width, chart_height)
-        )
+        fig, ax = plt.subplots(figsize=(chart_width, chart_height))
 
         if orientation == "Vertical":
             counts.plot(kind="bar", ax=ax)
@@ -207,9 +193,7 @@ if uploaded_file is not None:
                     "Show mean values", value=True, key="box_plot_means"
                 )
 
-                fig, ax = plt.subplots(
-                    figsize=(chart_width, chart_height)
-                )
+                fig, ax = plt.subplots(figsize=(chart_width, chart_height))
 
                 ax.boxplot(
                     [box_data[column] for column in box_columns],
@@ -261,9 +245,7 @@ if uploaded_file is not None:
         scatter_data = df[[x_column, y_column]].dropna()
 
         if not scatter_data.empty:
-            fig, ax = plt.subplots(
-                figsize=(chart_width, chart_height)
-            )
+            fig, ax = plt.subplots(figsize=(chart_width, chart_height))
 
             ax.scatter(
                 scatter_data[x_column],
@@ -315,10 +297,7 @@ if uploaded_file is not None:
                 key="pairwise_metric"
             )
 
-            fig, ax = plt.subplots(
-                figsize=(chart_width, chart_height)
-            )
-
+            fig, ax = plt.subplots(figsize=(chart_width, chart_height))
             comparison_data[metric_choice].plot(kind="bar", ax=ax)
 
             ax.set_title(f"{metric_choice.capitalize()} Comparison")
@@ -337,6 +316,117 @@ if uploaded_file is not None:
     else:
         st.info("At least two numerical columns are needed for comparison.")
 
+    # Direct Numerical Column Comparison
+    st.header("Numerical Column Comparison")
+
+    if len(numerical_columns) >= 2:
+        compare_col1, compare_col2 = st.columns(2)
+
+        with compare_col1:
+            first_column = st.selectbox(
+                "First numerical column",
+                numerical_columns,
+                key="direct_compare_first"
+            )
+
+        second_options = [
+            column for column in numerical_columns
+            if column != first_column
+        ]
+
+        with compare_col2:
+            second_column = st.selectbox(
+                "Second numerical column",
+                second_options,
+                key="direct_compare_second"
+            )
+
+        paired_data = df[[first_column, second_column]].dropna()
+
+        if not paired_data.empty:
+            first_values = paired_data[first_column]
+            second_values = paired_data[second_column]
+
+            st.subheader("Comparison Statistics")
+
+            stats_data = pd.DataFrame({
+                first_column: [
+                    first_values.count(),
+                    first_values.mean(),
+                    first_values.median(),
+                    first_values.min(),
+                    first_values.max(),
+                    first_values.std()
+                ],
+                second_column: [
+                    second_values.count(),
+                    second_values.mean(),
+                    second_values.median(),
+                    second_values.min(),
+                    second_values.max(),
+                    second_values.std()
+                ]
+            }, index=[
+                "Count", "Mean", "Median", "Minimum", "Maximum",
+                "Standard Deviation"
+            ])
+
+            st.dataframe(stats_data.round(2), width="stretch")
+
+            mean_difference = first_values.mean() - second_values.mean()
+            correlation = first_values.corr(second_values)
+
+            metric1, metric2, metric3 = st.columns(3)
+            metric1.metric(
+                "Mean Difference",
+                f"{mean_difference:.2f}"
+            )
+            metric2.metric(
+                "Correlation",
+                f"{correlation:.2f}" if pd.notna(correlation) else "N/A"
+            )
+            metric3.metric("Paired Records", len(paired_data))
+
+            st.subheader("Column Comparison Chart")
+
+            fig, ax = plt.subplots(figsize=(chart_width, chart_height))
+
+            stats_data.loc[["Mean", "Median"]].plot(
+                kind="bar", ax=ax
+            )
+
+            ax.set_title("Mean and Median Comparison")
+            ax.set_ylabel("Value")
+            ax.tick_params(axis="x", rotation=0)
+
+            if show_grid:
+                ax.grid(axis="y", linestyle="--", alpha=0.4)
+
+            fig.tight_layout()
+            st.pyplot(fig)
+            plt.close(fig)
+
+            st.subheader("Relationship Between Columns")
+
+            fig, ax = plt.subplots(figsize=(chart_width, chart_height))
+            ax.scatter(first_values, second_values, alpha=0.6)
+
+            ax.set_xlabel(first_column)
+            ax.set_ylabel(second_column)
+            ax.set_title(f"{first_column} vs {second_column}")
+
+            if show_grid:
+                ax.grid(linestyle="--", alpha=0.4)
+
+            fig.tight_layout()
+            st.pyplot(fig)
+            plt.close(fig)
+
+        else:
+            st.info("No paired valid numerical records found.")
+    else:
+        st.info("At least two numerical columns are needed for comparison.")
+
     # Correlation
     st.header("Correlation")
 
@@ -350,9 +440,7 @@ if uploaded_file is not None:
         )
 
         if len(heatmap_columns) >= 2:
-            fig, ax = plt.subplots(
-                figsize=(chart_width, chart_height)
-            )
+            fig, ax = plt.subplots(figsize=(chart_width, chart_height))
 
             matrix = df[heatmap_columns].corr()
             chart = ax.imshow(matrix, cmap="coolwarm", vmin=-1, vmax=1)
@@ -362,9 +450,6 @@ if uploaded_file is not None:
             ax.set_xticklabels(heatmap_columns, rotation=45, ha="right")
             ax.set_yticklabels(heatmap_columns)
             ax.set_title(chart_title)
-
-            if show_grid:
-                ax.grid(False)
 
             fig.colorbar(chart)
             fig.tight_layout()
@@ -567,7 +652,9 @@ if uploaded_file is not None:
                 st.write(f"Values that could not be converted: {failed}")
 
                 if failed:
-                    st.warning("Some values could not be converted and are now missing.")
+                    st.warning(
+                        "Some values could not be converted and are now missing."
+                    )
 
                 st.dataframe(converted_df.head(10), width="stretch")
 
