@@ -1,10 +1,8 @@
-
 import streamlit as st
 import pandas as pd
 import matplotlib.pyplot as plt
 
 st.set_page_config(page_title="Dataset Analyzer", layout="wide")
-
 st.title("Dataset Analyzer")
 
 uploaded_file = st.file_uploader("Upload a CSV file", type=["csv"])
@@ -16,7 +14,6 @@ if uploaded_file is not None:
         except UnicodeDecodeError:
             uploaded_file.seek(0)
             df = pd.read_csv(uploaded_file, encoding="latin-1")
-
     except (pd.errors.EmptyDataError, pd.errors.ParserError, UnicodeError) as e:
         st.error(f"Could not read the CSV file: {e}")
         st.stop()
@@ -31,7 +28,6 @@ if uploaded_file is not None:
     st.success("CSV file uploaded.")
 
     st.header("Dataset Overview")
-
     col1, col2, col3, col4 = st.columns(4)
     col1.metric("Rows", df.shape[0])
     col2.metric("Columns", df.shape[1])
@@ -42,21 +38,18 @@ if uploaded_file is not None:
     st.dataframe(df.head(10), width="stretch")
 
     st.header("Column Details")
-
     column_info = pd.DataFrame({
         "Data Type": df.dtypes.astype(str),
         "Filled Values": df.notna().sum(),
         "Missing Values": df.isna().sum(),
         "Unique Values": df.nunique()
     })
-
     st.dataframe(column_info, width="stretch")
 
     st.header("Statistical Summary")
     st.dataframe(df.describe(include="all").transpose(), width="stretch")
 
     st.header("Missing Values")
-
     missing = df.isna().sum()
     missing = missing[missing > 0]
 
@@ -71,7 +64,6 @@ if uploaded_file is not None:
         st.dataframe(missing_info, width="stretch")
 
     st.header("Duplicate Records")
-
     duplicate_rows = df[df.duplicated(keep=False)]
     st.write(f"Duplicate records found: {df.duplicated().sum()}")
 
@@ -79,13 +71,9 @@ if uploaded_file is not None:
         st.dataframe(duplicate_rows, width="stretch")
 
     st.header("Unique Values")
-
     unique_column = st.selectbox(
-        "Choose a column",
-        df.columns,
-        key="unique_column"
+        "Choose a column", df.columns, key="unique_column"
     )
-
     st.write(f"Unique values: {df[unique_column].nunique()}")
     st.write(df[unique_column].value_counts(dropna=False).head(20))
 
@@ -95,14 +83,12 @@ if uploaded_file is not None:
     ).columns.tolist()
 
     st.header("Numerical Data")
-
     if numerical_columns:
         selected_column = st.selectbox(
             "Choose a numerical column",
             numerical_columns,
             key="numerical_column"
         )
-
         bins = st.slider("Histogram bins", 5, 50, 20)
         values = df[selected_column].dropna()
 
@@ -120,26 +106,19 @@ if uploaded_file is not None:
         st.info("No numerical columns available.")
 
     st.header("Categorical Data")
-
     if categorical_columns:
         selected_category = st.selectbox(
             "Choose a categorical column",
             categorical_columns,
             key="category_column"
         )
-
         category_limit = st.slider("Categories to show", 5, 30, 10)
-
         orientation = st.radio(
-            "Chart style",
-            ["Vertical", "Horizontal"],
-            horizontal=True
+            "Chart style", ["Vertical", "Horizontal"], horizontal=True
         )
-
         counts = df[selected_category].value_counts().head(category_limit)
 
         fig, ax = plt.subplots()
-
         if orientation == "Vertical":
             counts.plot(kind="bar", ax=ax)
         else:
@@ -153,9 +132,7 @@ if uploaded_file is not None:
         st.info("No categorical columns available.")
 
     # Box Plot Visualization
-
     st.header("Box Plot Visualization")
-
     if numerical_columns:
         box_columns = st.multiselect(
             "Select numerical columns for box plot",
@@ -169,36 +146,75 @@ if uploaded_file is not None:
 
             if not box_data.empty:
                 show_means = st.checkbox(
-                    "Show mean values",
-                    value=True,
-                    key="box_plot_means"
+                    "Show mean values", value=True, key="box_plot_means"
                 )
-
                 fig, ax = plt.subplots(figsize=(10, 5))
-
                 ax.boxplot(
                     [box_data[column] for column in box_columns],
                     tick_labels=box_columns,
                     showmeans=show_means
                 )
-
                 ax.set_title("Numerical Data Distribution")
                 ax.set_ylabel("Values")
                 ax.tick_params(axis="x", rotation=30)
                 ax.grid(axis="y", linestyle="--", alpha=0.5)
-
                 fig.tight_layout()
                 st.pyplot(fig)
                 plt.close(fig)
             else:
-                st.info("No valid numerical data available for the selected columns.")
+                st.info("No valid numerical data available.")
         else:
             st.info("Select at least one numerical column.")
     else:
         st.info("No numerical columns available for box plot.")
 
-    st.header("Correlation")
+    # Scatter Plot Visualization
+    st.header("Scatter Plot Visualization")
+    if len(numerical_columns) >= 2:
+        scatter_col1, scatter_col2 = st.columns(2)
 
+        with scatter_col1:
+            x_column = st.selectbox(
+                "Select X-axis column",
+                numerical_columns,
+                key="scatter_x"
+            )
+
+        available_y_columns = [
+            column for column in numerical_columns if column != x_column
+        ]
+
+        with scatter_col2:
+            y_column = st.selectbox(
+                "Select Y-axis column",
+                available_y_columns,
+                key="scatter_y"
+            )
+
+        scatter_data = df[[x_column, y_column]].dropna()
+
+        if not scatter_data.empty:
+            fig, ax = plt.subplots(figsize=(9, 5))
+            ax.scatter(
+                scatter_data[x_column],
+                scatter_data[y_column],
+                alpha=0.6
+            )
+            ax.set_xlabel(x_column)
+            ax.set_ylabel(y_column)
+            ax.set_title(f"{y_column} vs {x_column}")
+            ax.grid(linestyle="--", alpha=0.4)
+            fig.tight_layout()
+            st.pyplot(fig)
+            plt.close(fig)
+
+            st.write(f"Data points displayed: {len(scatter_data)}")
+        else:
+            st.info("No valid data available for this comparison.")
+    else:
+        st.info("At least two numerical columns are needed for scatter plots.")
+
+    st.header("Correlation")
     if len(numerical_columns) >= 2:
         st.dataframe(df[numerical_columns].corr(), width="stretch")
 
@@ -211,13 +227,11 @@ if uploaded_file is not None:
         if len(heatmap_columns) >= 2:
             fig, ax = plt.subplots(figsize=(8, 5))
             matrix = df[heatmap_columns].corr()
-
             chart = ax.imshow(matrix, cmap="coolwarm", vmin=-1, vmax=1)
             ax.set_xticks(range(len(heatmap_columns)))
             ax.set_yticks(range(len(heatmap_columns)))
             ax.set_xticklabels(heatmap_columns, rotation=45, ha="right")
             ax.set_yticklabels(heatmap_columns)
-
             fig.colorbar(chart)
             fig.tight_layout()
             st.pyplot(fig)
@@ -226,13 +240,9 @@ if uploaded_file is not None:
         st.info("At least two numerical columns are needed for correlation.")
 
     st.header("Filter Dataset")
-
     filter_columns = st.multiselect(
-        "Choose columns to filter",
-        df.columns,
-        key="filter_columns"
+        "Choose columns to filter", df.columns, key="filter_columns"
     )
-
     filtered_df = df.copy()
 
     for i, column in enumerate(filter_columns):
@@ -249,21 +259,18 @@ if uploaded_file is not None:
                     (float(values.min()), float(values.max())),
                     key=f"filter_range_{i}"
                 )
-
                 filtered_df = filtered_df[
                     filtered_df[column].between(*selected_range) |
                     filtered_df[column].isna()
                 ]
         else:
             options = df[column].dropna().unique().tolist()
-
             selected_values = st.multiselect(
                 f"Values for {column}",
                 options,
                 default=options,
                 key=f"filter_values_{i}"
             )
-
             filtered_df = filtered_df[
                 filtered_df[column].isin(selected_values) |
                 filtered_df[column].isna()
@@ -271,7 +278,6 @@ if uploaded_file is not None:
 
     st.write(f"Rows after filtering: {len(filtered_df)}")
     st.dataframe(filtered_df, width="stretch")
-
     st.download_button(
         "Download filtered CSV",
         filtered_df.to_csv(index=False).encode("utf-8"),
@@ -280,20 +286,14 @@ if uploaded_file is not None:
     )
 
     st.header("Remove Duplicate Rows")
-
     keep_option = st.radio(
-        "Which copy should be kept?",
-        ["First", "Last"],
-        horizontal=True
+        "Which copy should be kept?", ["First", "Last"], horizontal=True
     )
-
     duplicate_cleaned = df.drop_duplicates(
         keep="first" if keep_option == "First" else "last"
     )
-
     st.write(f"Rows removed: {len(df) - len(duplicate_cleaned)}")
     st.dataframe(duplicate_cleaned.head(10), width="stretch")
-
     st.download_button(
         "Download without duplicates",
         duplicate_cleaned.to_csv(index=False).encode("utf-8"),
@@ -302,7 +302,6 @@ if uploaded_file is not None:
     )
 
     st.header("Handle Missing Values")
-
     missing_method = st.selectbox(
         "Choose a method",
         [
@@ -312,30 +311,25 @@ if uploaded_file is not None:
             "Fill all columns with mode"
         ]
     )
-
     missing_cleaned = df.copy()
 
     if missing_method == "Drop rows with missing values":
         missing_cleaned = missing_cleaned.dropna()
-
     elif missing_method == "Fill numerical values with mean":
         for column in numerical_columns:
             if missing_cleaned[column].notna().any():
                 missing_cleaned[column] = missing_cleaned[column].fillna(
                     missing_cleaned[column].mean()
                 )
-
     elif missing_method == "Fill numerical values with median":
         for column in numerical_columns:
             if missing_cleaned[column].notna().any():
                 missing_cleaned[column] = missing_cleaned[column].fillna(
                     missing_cleaned[column].median()
                 )
-
     else:
         for column in missing_cleaned.columns:
             mode = missing_cleaned[column].mode()
-
             if not mode.empty:
                 missing_cleaned[column] = missing_cleaned[column].fillna(
                     mode.iloc[0]
@@ -343,7 +337,6 @@ if uploaded_file is not None:
 
     st.write(f"Missing values remaining: {missing_cleaned.isna().sum().sum()}")
     st.dataframe(missing_cleaned.head(10), width="stretch")
-
     st.download_button(
         "Download cleaned CSV",
         missing_cleaned.to_csv(index=False).encode("utf-8"),
@@ -352,18 +345,12 @@ if uploaded_file is not None:
     )
 
     st.header("Remove Columns")
-
     columns_to_remove = st.multiselect(
-        "Select columns to remove",
-        df.columns,
-        key="columns_to_remove"
+        "Select columns to remove", df.columns, key="columns_to_remove"
     )
-
     columns_cleaned = df.drop(columns=columns_to_remove)
-
     st.write(f"Columns remaining: {len(columns_cleaned.columns)}")
     st.dataframe(columns_cleaned.head(10), width="stretch")
-
     st.download_button(
         "Download dataset without selected columns",
         columns_cleaned.to_csv(index=False).encode("utf-8"),
@@ -372,13 +359,9 @@ if uploaded_file is not None:
     )
 
     st.header("Change Column Data Type")
-
     dtype_column = st.selectbox(
-        "Select a column",
-        df.columns,
-        key="dtype_column"
+        "Select a column", df.columns, key="dtype_column"
     )
-
     new_type = st.selectbox(
         "Convert into",
         ["Text", "Integer", "Float", "Date/Datetime", "Category"]
@@ -391,31 +374,24 @@ if uploaded_file is not None:
         try:
             if new_type == "Text":
                 converted = original.astype("string")
-
             elif new_type == "Integer":
                 numeric = pd.to_numeric(original, errors="coerce")
                 valid_numbers = numeric.dropna()
-
                 if not (valid_numbers % 1 == 0).all():
                     st.error("This column has decimal values. Choose Float instead.")
                     converted = None
                 else:
                     converted = numeric.astype("Int64")
-
             elif new_type == "Float":
                 converted = pd.to_numeric(original, errors="coerce")
-
             elif new_type == "Date/Datetime":
                 converted = pd.to_datetime(original, errors="coerce")
-
             else:
                 converted = original.astype("category")
 
             if converted is not None:
                 converted_df[dtype_column] = converted
-
                 failed = int((original.notna() & converted.isna()).sum())
-
                 st.write(f"Previous type: {original.dtype}")
                 st.write(f"New type: {converted.dtype}")
                 st.write(f"Values that could not be converted: {failed}")
@@ -424,21 +400,17 @@ if uploaded_file is not None:
                     st.warning("Some values could not be converted and are now missing.")
 
                 st.dataframe(converted_df.head(10), width="stretch")
-
                 st.download_button(
                     "Download converted CSV",
                     converted_df.to_csv(index=False).encode("utf-8"),
                     "converted_dataset.csv",
                     "text/csv"
                 )
-
         except (ValueError, TypeError, OverflowError) as e:
             st.error(f"Conversion failed: {e}")
 
     # Combined cleaning workflow
-
     st.header("Clean Entire Dataset")
-
     st.write("Choose the cleaning operations you want to apply together.")
 
     remove_duplicates = st.checkbox("Remove duplicate rows")
@@ -464,14 +436,11 @@ if uploaded_file is not None:
     )
 
     remove_columns = st.multiselect(
-        "Columns to remove",
-        df.columns,
-        key="combined_remove_columns"
+        "Columns to remove", df.columns, key="combined_remove_columns"
     )
 
     if st.button("Apply cleaning operations"):
         cleaned_df = df.copy()
-
         original_rows = len(cleaned_df)
         original_columns = len(cleaned_df.columns)
 
@@ -481,25 +450,21 @@ if uploaded_file is not None:
 
         if missing_choice == "Remove rows with missing values":
             cleaned_df = cleaned_df.dropna()
-
         elif missing_choice == "Fill numerical values with mean":
             for column in cleaned_df.select_dtypes(include="number").columns:
                 if cleaned_df[column].notna().any():
                     cleaned_df[column] = cleaned_df[column].fillna(
                         cleaned_df[column].mean()
                     )
-
         elif missing_choice == "Fill numerical values with median":
             for column in cleaned_df.select_dtypes(include="number").columns:
                 if cleaned_df[column].notna().any():
                     cleaned_df[column] = cleaned_df[column].fillna(
                         cleaned_df[column].median()
                     )
-
         elif missing_choice == "Fill all columns with mode":
             for column in cleaned_df.columns:
                 mode = cleaned_df[column].mode()
-
                 if not mode.empty:
                     cleaned_df[column] = cleaned_df[column].fillna(mode.iloc[0])
 
@@ -519,18 +484,22 @@ if uploaded_file is not None:
         summary = st.session_state["combined_cleaning_summary"]
 
         st.subheader("Cleaning Summary")
-
         col1, col2, col3 = st.columns(3)
-        col1.metric("Rows Removed", summary["original_rows"] - summary["remaining_rows"])
+        col1.metric(
+            "Rows Removed",
+            summary["original_rows"] - summary["remaining_rows"]
+        )
         col2.metric(
             "Columns Removed",
             summary["original_columns"] - summary["remaining_columns"]
         )
-        col3.metric("Remaining Missing Values", int(cleaned_df.isna().sum().sum()))
+        col3.metric(
+            "Remaining Missing Values",
+            int(cleaned_df.isna().sum().sum())
+        )
 
         st.subheader("Final Dataset")
         st.dataframe(cleaned_df, width="stretch")
-
         st.download_button(
             "Download Final Cleaned Dataset",
             cleaned_df.to_csv(index=False).encode("utf-8"),
