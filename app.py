@@ -1,3 +1,4 @@
+
 import streamlit as st
 import pandas as pd
 import matplotlib.pyplot as plt
@@ -150,6 +151,51 @@ if uploaded_file is not None:
         plt.close(fig)
     else:
         st.info("No categorical columns available.")
+
+    # Box Plot Visualization
+
+    st.header("Box Plot Visualization")
+
+    if numerical_columns:
+        box_columns = st.multiselect(
+            "Select numerical columns for box plot",
+            numerical_columns,
+            default=numerical_columns[:min(3, len(numerical_columns))],
+            key="box_plot_columns"
+        )
+
+        if box_columns:
+            box_data = df[box_columns].dropna()
+
+            if not box_data.empty:
+                show_means = st.checkbox(
+                    "Show mean values",
+                    value=True,
+                    key="box_plot_means"
+                )
+
+                fig, ax = plt.subplots(figsize=(10, 5))
+
+                ax.boxplot(
+                    [box_data[column] for column in box_columns],
+                    tick_labels=box_columns,
+                    showmeans=show_means
+                )
+
+                ax.set_title("Numerical Data Distribution")
+                ax.set_ylabel("Values")
+                ax.tick_params(axis="x", rotation=30)
+                ax.grid(axis="y", linestyle="--", alpha=0.5)
+
+                fig.tight_layout()
+                st.pyplot(fig)
+                plt.close(fig)
+            else:
+                st.info("No valid numerical data available for the selected columns.")
+        else:
+            st.info("Select at least one numerical column.")
+    else:
+        st.info("No numerical columns available for box plot.")
 
     st.header("Correlation")
 
