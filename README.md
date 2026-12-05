@@ -1,109 +1,150 @@
 # Dataset Analyzer
 
-A Python-based web application built with Streamlit that helps users upload, explore, visualize, filter, and clean CSV datasets.
+A Python-based web application built with Streamlit that helps users explore, analyze, visualize, and clean CSV datasets through a simple interactive interface.
 
 ## Features
 
-### 1. Dataset Overview
-- Upload CSV files.
-- Preview uploaded datasets.
+### 1. CSV Upload
+- Upload CSV files directly through the application.
+- Supports UTF-8 files and Latin-1 encoding fallback.
+- Displays an error message for invalid or empty datasets.
+
+### 2. Dataset Overview
 - View total rows and columns.
 - Check missing values and duplicate records.
-- View column data types and memory usage.
+- Preview uploaded data.
+- Explore column data types and unique values.
+- Generate descriptive statistical summaries.
 
-### 2. Data Analysis
-- Generate statistical summaries.
-- View unique values in individual columns.
-- Identify missing values with percentages.
-- Analyze duplicate records.
+### 3. Data Quality Analysis
+- Identify missing values in individual columns.
+- Calculate missing value percentages.
+- Detect duplicate records.
+- Explore unique values and their frequencies.
 
-### 3. Data Visualization
+### 4. Data Visualization
 - Generate histograms for numerical columns.
-- Adjust histogram bins.
 - Display mean and median reference lines.
-- Create charts for categorical columns.
-- Choose vertical or horizontal chart layouts.
-- Generate correlation tables and heatmaps.
+- Create bar charts and horizontal bar charts.
+- Generate pie charts for categorical data.
+- Create box plots to understand numerical distributions.
+- Generate scatter plots to compare numerical columns.
+- View correlation tables and heatmaps.
+- Compare numerical columns using statistical summaries.
 
-### 4. Dataset Filtering
-- Filter datasets using multiple columns.
-- Apply numerical range filters.
-- Select categorical values.
-- Preview and download filtered datasets.
+### 5. Chart Customization
+- Customize chart titles.
+- Adjust chart width and height.
+- Show or hide chart grids.
+- Select chart types and categories for visualization.
 
-### 5. Data Cleaning
-- Remove duplicate records while keeping the first or last occurrence.
-- Handle missing values using different methods:
-  - Remove rows containing missing values.
-  - Fill numerical values using mean.
-  - Fill numerical values using median.
-  - Fill missing values using mode.
+### 6. Dataset Filtering
+- Filter numerical columns using value ranges.
+- Filter categorical columns using selected values.
+- Preview filtered records.
+- Download filtered datasets as CSV files.
+
+### 7. Data Cleaning
+- Remove duplicate rows while keeping the first or last occurrence.
+- Handle missing values using:
+  - Remove rows
+  - Mean replacement
+  - Median replacement
+  - Mode replacement
 - Remove unwanted columns.
-- Convert column data types into text, integer, float, date/datetime, or category.
-- Apply multiple cleaning operations together using the combined cleaning workflow.
-- Preview and download cleaned datasets.
+- Convert column data types:
+  - Text
+  - Integer
+  - Float
+  - Date/Datetime
+  - Category
+- View conversion failures and download converted datasets.
+
+### 8. Combined Data Cleaning
+- Apply multiple cleaning operations together.
+- Remove duplicates.
+- Handle missing values.
+- Remove selected columns.
+- View a cleaning summary.
+- Download the final cleaned dataset.
 
 ## Technologies Used
 
-- Python
-- Streamlit
-- Pandas
-- Matplotlib
+| Technology | Purpose |
+|---|---|
+| Python | Main programming language |
+| Streamlit | Interactive web application |
+| Pandas | Dataset processing and analysis |
+| Matplotlib | Data visualization |
 
 ## Installation and Setup
 
-1. Clone the repository:
+### Prerequisites
+- Python installed on your system
+- Git installed on your system
 
-   ```bash
-   git clone https://github.com/sharmaparth2502/dataset-analyzer.git
-   ```
+### 1. Clone the Repository
 
-2. Open the project folder:
+```bash
+git clone https://github.com/sharmaparth2502/dataset-analyzer.git
+```
 
-   ```bash
-   cd dataset-analyzer
-   ```
+### 2. Navigate to the Project Folder
 
-3. Create a virtual environment:
+```bash
+cd dataset-analyzer
+```
 
-   ```bash
-   python -m venv venv
-   ```
+### 3. Create a Virtual Environment
 
-4. Activate the virtual environment on Windows:
+```bash
+python -m venv venv
+```
 
-   ```bash
-   venv\Scripts\activate
-   ```
+### 4. Activate the Virtual Environment
 
-5. Install the required libraries:
+For Windows PowerShell:
 
-   ```bash
-   pip install streamlit pandas matplotlib
-   ```
+```powershell
+.\venv\Scripts\Activate
+```
 
-## Run the Application
+### 5. Install Dependencies
 
-Start the Streamlit application using:
+```bash
+pip install streamlit pandas matplotlib
+```
+
+### 6. Run the Application
 
 ```bash
 streamlit run app.py
 ```
 
-The application will open in your default web browser.
+The application will open in your default browser.
+
+## Project Structure
+
+```text
+dataset-analyzer/
+│
+├── app.py
+├── README.md
+└── .gitignore
+```
 
 ## How to Use
 
 1. Start the application.
 2. Upload a CSV dataset.
-3. Explore the dataset overview and column information.
-4. Analyze numerical and categorical data.
-5. Create visualizations and apply filters.
-6. Use the available cleaning tools.
-7. Download the filtered or cleaned dataset.
+3. Explore the dataset overview and data quality information.
+4. Generate visualizations and compare numerical columns.
+5. Filter records according to your requirements.
+6. Apply individual or combined data cleaning operations.
+7. Download the resulting datasets as CSV files.
 
 ## Project Goal
 
-The goal of this project is to make basic data analysis and data cleaning easier through a simple, interactive interface.
+The goal of this project is to build a practical dataset analysis tool while learning Python, Pandas, data visualization, data cleaning, and application development using Streamlit.
 
-This project is being developed incrementally as a practical Python and data analysis learning project.
+The project is being developed incrementally with a focus on useful functionality, readable code, and practical data analysis workflows.
