@@ -82,7 +82,7 @@ if uploaded_file is not None:
         include=["object", "category", "string"]
     ).columns.tolist()
 
-    # Chart customization settings
+    # Chart Customization
     st.header("Chart Customization")
 
     chart_title = st.text_input(
@@ -135,8 +135,8 @@ if uploaded_file is not None:
     else:
         st.info("No numerical columns available.")
 
-    # Categorical Data
-    st.header("Categorical Data")
+    # Advanced Categorical Visualizations
+    st.header("Advanced Categorical Visualizations")
 
     if categorical_columns:
         selected_category = st.selectbox(
@@ -145,32 +145,73 @@ if uploaded_file is not None:
             key="category_column"
         )
 
-        category_limit = st.slider("Categories to show", 5, 30, 10)
-
-        orientation = st.radio(
-            "Chart style",
-            ["Vertical", "Horizontal"],
-            horizontal=True
+        category_limit = st.slider(
+            "Number of categories to display",
+            min_value=3,
+            max_value=30,
+            value=10,
+            key="category_limit"
         )
 
-        counts = df[selected_category].value_counts().head(category_limit)
+        chart_type = st.selectbox(
+            "Choose visualization type",
+            ["Bar Chart", "Horizontal Bar Chart", "Pie Chart"],
+            key="category_chart_type"
+        )
+
+        counts = (
+            df[selected_category]
+            .fillna("Missing")
+            .astype(str)
+            .value_counts()
+            .head(category_limit)
+        )
+
+        category_summary = pd.DataFrame({
+            "Category": counts.index,
+            "Count": counts.values,
+            "Percentage": (
+                counts.values / df[selected_category].notna().sum() * 100
+            ).round(2)
+        })
+
+        st.subheader("Category Frequency Summary")
+        st.dataframe(category_summary, width="stretch")
 
         fig, ax = plt.subplots(figsize=(chart_width, chart_height))
 
-        if orientation == "Vertical":
+        if chart_type == "Bar Chart":
             counts.plot(kind="bar", ax=ax)
+            ax.set_xlabel(selected_category)
+            ax.set_ylabel("Count")
+            ax.tick_params(axis="x", rotation=30)
+
+            if show_grid:
+                ax.grid(axis="y", linestyle="--", alpha=0.4)
+
+        elif chart_type == "Horizontal Bar Chart":
+            counts.sort_values().plot(kind="barh", ax=ax)
+            ax.set_xlabel("Count")
+            ax.set_ylabel(selected_category)
+
+            if show_grid:
+                ax.grid(axis="x", linestyle="--", alpha=0.4)
+
         else:
-            counts.plot(kind="barh", ax=ax)
+            ax.pie(
+                counts.values,
+                labels=counts.index,
+                autopct="%1.1f%%",
+                startangle=90
+            )
+            ax.axis("equal")
 
         ax.set_title(chart_title)
-        ax.set_ylabel("Count")
-
-        if show_grid:
-            ax.grid(axis="y", linestyle="--", alpha=0.4)
-
         fig.tight_layout()
         st.pyplot(fig)
         plt.close(fig)
+
+        st.write(f"Categories displayed: {len(counts)}")
     else:
         st.info("No categorical columns available.")
 
@@ -194,7 +235,6 @@ if uploaded_file is not None:
                 )
 
                 fig, ax = plt.subplots(figsize=(chart_width, chart_height))
-
                 ax.boxplot(
                     [box_data[column] for column in box_columns],
                     tick_labels=box_columns,
@@ -246,7 +286,6 @@ if uploaded_file is not None:
 
         if not scatter_data.empty:
             fig, ax = plt.subplots(figsize=(chart_width, chart_height))
-
             ax.scatter(
                 scatter_data[x_column],
                 scatter_data[y_column],
@@ -330,8 +369,7 @@ if uploaded_file is not None:
             )
 
         second_options = [
-            column for column in numerical_columns
-            if column != first_column
+            column for column in numerical_columns if column != first_column
         ]
 
         with compare_col2:
@@ -377,10 +415,7 @@ if uploaded_file is not None:
             correlation = first_values.corr(second_values)
 
             metric1, metric2, metric3 = st.columns(3)
-            metric1.metric(
-                "Mean Difference",
-                f"{mean_difference:.2f}"
-            )
+            metric1.metric("Mean Difference", f"{mean_difference:.2f}")
             metric2.metric(
                 "Correlation",
                 f"{correlation:.2f}" if pd.notna(correlation) else "N/A"
@@ -390,10 +425,7 @@ if uploaded_file is not None:
             st.subheader("Column Comparison Chart")
 
             fig, ax = plt.subplots(figsize=(chart_width, chart_height))
-
-            stats_data.loc[["Mean", "Median"]].plot(
-                kind="bar", ax=ax
-            )
+            stats_data.loc[["Mean", "Median"]].plot(kind="bar", ax=ax)
 
             ax.set_title("Mean and Median Comparison")
             ax.set_ylabel("Value")
@@ -410,7 +442,6 @@ if uploaded_file is not None:
 
             fig, ax = plt.subplots(figsize=(chart_width, chart_height))
             ax.scatter(first_values, second_values, alpha=0.6)
-
             ax.set_xlabel(first_column)
             ax.set_ylabel(second_column)
             ax.set_title(f"{first_column} vs {second_column}")
@@ -421,7 +452,6 @@ if uploaded_file is not None:
             fig.tight_layout()
             st.pyplot(fig)
             plt.close(fig)
-
         else:
             st.info("No paired valid numerical records found.")
     else:
@@ -441,7 +471,6 @@ if uploaded_file is not None:
 
         if len(heatmap_columns) >= 2:
             fig, ax = plt.subplots(figsize=(chart_width, chart_height))
-
             matrix = df[heatmap_columns].corr()
             chart = ax.imshow(matrix, cmap="coolwarm", vmin=-1, vmax=1)
 
@@ -462,9 +491,7 @@ if uploaded_file is not None:
     st.header("Filter Dataset")
 
     filter_columns = st.multiselect(
-        "Choose columns to filter",
-        df.columns,
-        key="filter_columns"
+        "Choose columns to filter", df.columns, key="filter_columns"
     )
 
     filtered_df = df.copy()
