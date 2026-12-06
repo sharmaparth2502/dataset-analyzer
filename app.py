@@ -258,6 +258,93 @@ if uploaded_file is not None:
         else:
             st.info("No numerical columns available for outlier removal.")
 
+    # Cap Outliers
+    with st.expander("Cap Outliers"):
+        st.write(
+            "Replace values outside the IQR limits with the nearest limit "
+            "instead of removing entire rows."
+        )
+
+        if numerical_columns:
+            capping_columns = st.multiselect(
+                "Select numerical columns for capping",
+                numerical_columns,
+                default=numerical_columns[:min(3, len(numerical_columns))],
+                key="outlier_capping_columns"
+            )
+
+            capping_multiplier = st.slider(
+                "IQR multiplier for capping",
+                min_value=1.0,
+                max_value=3.0,
+                value=1.5,
+                step=0.1,
+                key="outlier_capping_multiplier"
+            )
+
+            if capping_columns:
+                capped_df = df.copy()
+                capping_summary = []
+
+                for column in capping_columns:
+                    values = df[column].dropna()
+
+                    if len(values) >= 4:
+                        q1 = values.quantile(0.25)
+                        q3 = values.quantile(0.75)
+                        iqr = q3 - q1
+                        lower_bound = q1 - capping_multiplier * iqr
+                        upper_bound = q3 + capping_multiplier * iqr
+
+                        below_limit = df[column] < lower_bound
+                        above_limit = df[column] > upper_bound
+                        changed_count = int(
+                            (below_limit | above_limit).fillna(False).sum()
+                        )
+
+                        capped_df[column] = df[column].clip(
+                            lower=lower_bound,
+                            upper=upper_bound
+                        )
+
+                        capping_summary.append({
+                            "Column": column,
+                            "Lower Bound": round(float(lower_bound), 2),
+                            "Upper Bound": round(float(upper_bound), 2),
+                            "Values Capped": changed_count
+                        })
+
+                if capping_summary:
+                    st.subheader("Outlier Capping Summary")
+                    st.dataframe(
+                        pd.DataFrame(capping_summary), width="stretch"
+                    )
+
+                    st.metric(
+                        "Total Values Capped",
+                        sum(item["Values Capped"] for item in capping_summary)
+                    )
+
+                    st.subheader("Dataset After Capping")
+                    st.dataframe(capped_df.head(20), width="stretch")
+
+                    st.download_button(
+                        "Download Dataset With Capped Values",
+                        capped_df.to_csv(index=False).encode("utf-8"),
+                        "outliers_capped_dataset.csv",
+                        "text/csv",
+                        key="download_outliers_capped"
+                    )
+                else:
+                    st.info(
+                        "At least four valid numerical values are needed "
+                        "in a selected column."
+                    )
+            else:
+                st.info("Select at least one numerical column.")
+        else:
+            st.info("No numerical columns available for outlier capping.")
+
     # Visualization Settings
     with st.expander("Visualization Settings"):
         chart_title = st.text_input(
@@ -533,7 +620,7 @@ if uploaded_file is not None:
                 if column != first_column
             ]
 
-            with compare_col2:
+            with st.columns(2)[1]:
                 second_column = st.selectbox(
                     "Second numerical column",
                     second_options,
