@@ -345,6 +345,119 @@ if uploaded_file is not None:
         else:
             st.info("No numerical columns available for outlier capping.")
 
+    # Column Profiling Report
+    with st.expander("Column Profiling Report"):
+        st.subheader("Detailed Column Analysis")
+
+        profiling_data = []
+
+        for column in df.columns:
+            total_values = len(df)
+            missing_count = int(df[column].isna().sum())
+            filled_count = total_values - missing_count
+            unique_count = int(df[column].nunique())
+
+            profile = {
+                "Column": column,
+                "Data Type": str(df[column].dtype),
+                "Total Values": total_values,
+                "Filled Values": filled_count,
+                "Missing Values": missing_count,
+                "Missing Percentage": round(
+                    missing_count / total_values * 100, 2
+                ),
+                "Unique Values": unique_count,
+                "Completeness": round(
+                    filled_count / total_values * 100, 2
+                )
+            }
+
+            if pd.api.types.is_numeric_dtype(df[column]):
+                profile["Mean"] = round(df[column].mean(), 2)
+                profile["Median"] = round(df[column].median(), 2)
+                profile["Minimum"] = df[column].min()
+                profile["Maximum"] = df[column].max()
+                profile["Standard Deviation"] = round(
+                    df[column].std(), 2
+                )
+            else:
+                mode_values = df[column].mode()
+                profile["Most Frequent Value"] = (
+                    str(mode_values.iloc[0])
+                    if not mode_values.empty else "N/A"
+                )
+
+            profiling_data.append(profile)
+
+        profiling_df = pd.DataFrame(profiling_data)
+
+        st.dataframe(profiling_df, width="stretch")
+
+        st.subheader("Column Completeness")
+
+        completeness_data = profiling_df[
+            ["Column", "Completeness"]
+        ].sort_values("Completeness")
+
+        fig, ax = plt.subplots(figsize=(10, 5))
+        ax.barh(
+            completeness_data["Column"].astype(str),
+            completeness_data["Completeness"]
+        )
+        ax.set_xlabel("Completeness (%)")
+        ax.set_xlim(0, 100)
+        ax.set_title("Column Data Completeness")
+        ax.grid(axis="x", linestyle="--", alpha=0.4)
+        fig.tight_layout()
+        st.pyplot(fig)
+        plt.close(fig)
+
+        st.subheader("Individual Column Profile")
+
+        profile_column = st.selectbox(
+            "Select a column to inspect",
+            df.columns,
+            key="individual_profile_column"
+        )
+
+        selected_data = df[profile_column]
+
+        col1, col2, col3 = st.columns(3)
+        col1.metric("Total Values", len(selected_data))
+        col2.metric("Unique Values", selected_data.nunique())
+        col3.metric("Missing Values", int(selected_data.isna().sum()))
+
+        st.write("Sample Values")
+        st.dataframe(
+            selected_data.head(20).to_frame(),
+            width="stretch"
+        )
+
+        if pd.api.types.is_numeric_dtype(selected_data):
+            st.write("Numerical Distribution")
+            st.dataframe(
+                selected_data.describe().to_frame(),
+                width="stretch"
+            )
+        else:
+            st.write("Most Frequent Values")
+            frequency = (
+                selected_data.fillna("Missing")
+                .astype(str)
+                .value_counts()
+                .head(10)
+                .reset_index()
+            )
+            frequency.columns = ["Value", "Count"]
+            st.dataframe(frequency, width="stretch")
+
+        st.download_button(
+            "Download Column Profiling Report",
+            profiling_df.to_csv(index=False).encode("utf-8"),
+            "column_profiling_report.csv",
+            "text/csv",
+            key="download_column_profile"
+        )            
     # Visualization Settings
     with st.expander("Visualization Settings"):
         chart_title = st.text_input(
