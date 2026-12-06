@@ -90,10 +90,10 @@ if uploaded_file is not None:
     with st.expander("Outlier Detection"):
         if numerical_columns:
             outlier_columns = st.multiselect(
-                "Select numerical columns to check",
+                "Select numerical columns for outlier detection",
                 numerical_columns,
                 default=numerical_columns[:min(3, len(numerical_columns))],
-                key="outlier_columns"
+                key="outlier_detection_columns"
             )
 
             iqr_multiplier = st.slider(
@@ -102,93 +102,161 @@ if uploaded_file is not None:
                 max_value=3.0,
                 value=1.5,
                 step=0.1,
-                key="outlier_iqr_multiplier"
+                key="outlier_detection_multiplier"
             )
 
             if outlier_columns:
-                outlier_summary_rows = []
-                outlier_masks = {}
+                outlier_summary = []
+                outlier_row_mask = pd.Series(False, index=df.index)
 
                 for column in outlier_columns:
                     values = df[column].dropna()
 
-                    if values.empty:
-                        outlier_summary_rows.append({
+                    if len(values) >= 4:
+                        q1 = values.quantile(0.25)
+                        q3 = values.quantile(0.75)
+                        iqr = q3 - q1
+                        lower_bound = q1 - iqr_multiplier * iqr
+                        upper_bound = q3 + iqr_multiplier * iqr
+
+                        column_mask = (
+                            (df[column] < lower_bound) |
+                            (df[column] > upper_bound)
+                        ).fillna(False)
+
+                        outlier_row_mask = outlier_row_mask | column_mask
+
+                        outlier_count = int(column_mask.sum())
+                        outlier_summary.append({
                             "Column": column,
-                            "Lower Bound": None,
-                            "Upper Bound": None,
-                            "Outliers": 0,
-                            "Outlier Percentage": 0.0
+                            "Q1": round(float(q1), 2),
+                            "Q3": round(float(q3), 2),
+                            "Lower Bound": round(float(lower_bound), 2),
+                            "Upper Bound": round(float(upper_bound), 2),
+                            "Outliers": outlier_count,
+                            "Outlier Percentage": round(
+                                outlier_count / len(values) * 100, 2
+                            )
                         })
-                        outlier_masks[column] = pd.Series(
-                            False, index=df.index
-                        )
-                        continue
 
-                    q1 = values.quantile(0.25)
-                    q3 = values.quantile(0.75)
-                    iqr = q3 - q1
-
-                    lower_bound = q1 - iqr_multiplier * iqr
-                    upper_bound = q3 + iqr_multiplier * iqr
-
-                    mask = (
-                        (df[column] < lower_bound) |
-                        (df[column] > upper_bound)
-                    ).fillna(False)
-
-                    outlier_masks[column] = mask
-                    outlier_count = int(mask.sum())
-
-                    outlier_summary_rows.append({
-                        "Column": column,
-                        "Lower Bound": round(float(lower_bound), 2),
-                        "Upper Bound": round(float(upper_bound), 2),
-                        "Outliers": outlier_count,
-                        "Outlier Percentage": round(
-                            outlier_count / len(df) * 100, 2
-                        )
-                    })
-
-                outlier_summary = pd.DataFrame(outlier_summary_rows)
-
-                st.subheader("Outlier Summary")
-                st.dataframe(outlier_summary, width="stretch")
-
-                combined_outlier_mask = pd.Series(
-                    False, index=df.index
-                )
-
-                for mask in outlier_masks.values():
-                    combined_outlier_mask = (
-                        combined_outlier_mask | mask
+                if outlier_summary:
+                    st.subheader("Outlier Detection Summary")
+                    st.dataframe(
+                        pd.DataFrame(outlier_summary), width="stretch"
                     )
 
-                outlier_rows = df[combined_outlier_mask]
-
-                st.write(
-                    f"Rows containing at least one outlier: "
-                    f"{len(outlier_rows)}"
-                )
-
-                if not outlier_rows.empty:
-                    st.dataframe(outlier_rows, width="stretch")
-
-                    st.download_button(
-                        "Download outlier rows",
-                        outlier_rows.to_csv(index=False).encode("utf-8"),
-                        "outlier_rows.csv",
-                        "text/csv",
-                        key="download_outlier_rows"
-                    )
+                    outlier_rows = df[outlier_row_mask].copy()
+                    st.write(f"Total rows containing outliers: {len(outlier_rows)}")
+                    if not outlier_rows.empty:
+                        st.dataframe(outlier_rows.head(20), width="stretch")
+                        st.download_button(
+                            "Download Rows Containing Outliers",
+                            outlier_rows.to_csv(index=False).encode("utf-8"),
+                            "detected_outlier_rows.csv",
+                            "text/csv",
+                            key="download_detected_outliers"
+                        )
+                    else:
+                        st.success("No outliers found in the selected columns.")
                 else:
-                    st.success(
-                        "No outliers found in the selected columns."
+                    st.info(
+                        "At least four valid numerical values are needed "
+                        "in a selected column."
                     )
             else:
                 st.info("Select at least one numerical column.")
         else:
             st.info("No numerical columns available for outlier detection.")
+
+    # Remove Outliers
+    with st.expander("Remove Outliers"):
+        if numerical_columns:
+            removal_columns = st.multiselect(
+                "Select numerical columns to check",
+                numerical_columns,
+                default=numerical_columns[:min(3, len(numerical_columns))],
+                key="outlier_removal_columns"
+            )
+
+            removal_multiplier = st.slider(
+                "IQR multiplier for removal",
+                min_value=1.0,
+                max_value=3.0,
+                value=1.5,
+                step=0.1,
+                key="outlier_removal_multiplier"
+            )
+
+            if removal_columns:
+                remove_outlier_mask = pd.Series(False, index=df.index)
+                removal_summary = []
+
+                for column in removal_columns:
+                    values = df[column].dropna()
+
+                    if len(values) >= 4:
+                        q1 = values.quantile(0.25)
+                        q3 = values.quantile(0.75)
+                        iqr = q3 - q1
+                        lower_bound = q1 - removal_multiplier * iqr
+                        upper_bound = q3 + removal_multiplier * iqr
+
+                        column_mask = (
+                            (df[column] < lower_bound) |
+                            (df[column] > upper_bound)
+                        ).fillna(False)
+
+                        remove_outlier_mask = (
+                            remove_outlier_mask | column_mask
+                        )
+
+                        removal_summary.append({
+                            "Column": column,
+                            "Lower Bound": round(float(lower_bound), 2),
+                            "Upper Bound": round(float(upper_bound), 2),
+                            "Outliers Found": int(column_mask.sum())
+                        })
+
+                if removal_summary:
+                    cleaned_outlier_df = df[~remove_outlier_mask].copy()
+                    st.subheader("Outlier Removal Summary")
+                    st.dataframe(
+                        pd.DataFrame(removal_summary), width="stretch"
+                    )
+
+                    metric1, metric2 = st.columns(2)
+                    metric1.metric(
+                        "Rows Removed",
+                        len(df) - len(cleaned_outlier_df)
+                    )
+                    metric2.metric(
+                        "Rows Remaining",
+                        len(cleaned_outlier_df)
+                    )
+
+                    st.subheader("Dataset After Outlier Removal")
+                    st.dataframe(
+                        cleaned_outlier_df.head(20), width="stretch"
+                    )
+
+                    st.download_button(
+                        "Download Dataset Without Outliers",
+                        cleaned_outlier_df.to_csv(
+                            index=False
+                        ).encode("utf-8"),
+                        "outliers_removed_dataset.csv",
+                        "text/csv",
+                        key="download_outliers_removed"
+                    )
+                else:
+                    st.info(
+                        "At least four valid numerical values are needed "
+                        "in a selected column."
+                    )
+            else:
+                st.info("Select at least one numerical column.")
+        else:
+            st.info("No numerical columns available for outlier removal.")
 
     # Visualization Settings
     with st.expander("Visualization Settings"):
@@ -223,16 +291,10 @@ if uploaded_file is not None:
             values = df[selected_column].dropna()
 
             if not values.empty:
-                fig, ax = plt.subplots(
-                    figsize=(chart_width, chart_height)
-                )
+                fig, ax = plt.subplots(figsize=(chart_width, chart_height))
                 ax.hist(values, bins=bins)
-                ax.axvline(
-                    values.mean(), linestyle="--", label="Mean"
-                )
-                ax.axvline(
-                    values.median(), linestyle=":", label="Median"
-                )
+                ax.axvline(values.mean(), linestyle="--", label="Mean")
+                ax.axvline(values.median(), linestyle=":", label="Median")
                 ax.set_title(chart_title)
                 ax.set_xlabel(selected_column)
                 ax.set_ylabel("Frequency")
@@ -285,9 +347,7 @@ if uploaded_file is not None:
             st.subheader("Category Frequency Summary")
             st.dataframe(category_summary, width="stretch")
 
-            fig, ax = plt.subplots(
-                figsize=(chart_width, chart_height)
-            )
+            fig, ax = plt.subplots(figsize=(chart_width, chart_height))
 
             if chart_type == "Bar Chart":
                 counts.plot(kind="bar", ax=ax)
@@ -339,9 +399,7 @@ if uploaded_file is not None:
 
                 if not box_data.empty:
                     show_means = st.checkbox(
-                        "Show mean values",
-                        value=True,
-                        key="box_plot_means"
+                        "Show mean values", value=True, key="box_plot_means"
                     )
 
                     fig, ax = plt.subplots(
@@ -357,9 +415,7 @@ if uploaded_file is not None:
                     ax.tick_params(axis="x", rotation=30)
 
                     if show_grid:
-                        ax.grid(
-                            axis="y", linestyle="--", alpha=0.5
-                        )
+                        ax.grid(axis="y", linestyle="--", alpha=0.5)
 
                     fig.tight_layout()
                     st.pyplot(fig)
@@ -376,9 +432,7 @@ if uploaded_file is not None:
 
             with scatter_col1:
                 x_column = st.selectbox(
-                    "X-axis column",
-                    numerical_columns,
-                    key="scatter_x"
+                    "X-axis column", numerical_columns, key="scatter_x"
                 )
 
             available_y_columns = [
@@ -388,9 +442,7 @@ if uploaded_file is not None:
 
             with scatter_col2:
                 y_column = st.selectbox(
-                    "Y-axis column",
-                    available_y_columns,
-                    key="scatter_y"
+                    "Y-axis column", available_y_columns, key="scatter_y"
                 )
 
             scatter_data = df[[x_column, y_column]].dropna()
@@ -415,9 +467,7 @@ if uploaded_file is not None:
                 st.pyplot(fig)
                 plt.close(fig)
 
-                st.write(
-                    f"Data points displayed: {len(scatter_data)}"
-                )
+                st.write(f"Data points displayed: {len(scatter_data)}")
             else:
                 st.info("No valid data available.")
         else:
@@ -449,20 +499,14 @@ if uploaded_file is not None:
                 fig, ax = plt.subplots(
                     figsize=(chart_width, chart_height)
                 )
-                comparison_data[metric_choice].plot(
-                    kind="bar", ax=ax
-                )
-                ax.set_title(
-                    f"{metric_choice.capitalize()} Comparison"
-                )
+                comparison_data[metric_choice].plot(kind="bar", ax=ax)
+                ax.set_title(f"{metric_choice.capitalize()} Comparison")
                 ax.set_xlabel("Columns")
                 ax.set_ylabel(metric_choice.capitalize())
                 ax.tick_params(axis="x", rotation=30)
 
                 if show_grid:
-                    ax.grid(
-                        axis="y", linestyle="--", alpha=0.4
-                    )
+                    ax.grid(axis="y", linestyle="--", alpha=0.4)
 
                 fig.tight_layout()
                 st.pyplot(fig)
@@ -496,9 +540,7 @@ if uploaded_file is not None:
                     key="direct_compare_second"
                 )
 
-            paired_data = df[
-                [first_column, second_column]
-            ].dropna()
+            paired_data = df[[first_column, second_column]].dropna()
 
             if not paired_data.empty:
                 first_values = paired_data[first_column]
@@ -506,61 +548,42 @@ if uploaded_file is not None:
 
                 stats_data = pd.DataFrame({
                     first_column: [
-                        first_values.count(),
-                        first_values.mean(),
-                        first_values.median(),
-                        first_values.min(),
-                        first_values.max(),
-                        first_values.std()
+                        first_values.count(), first_values.mean(),
+                        first_values.median(), first_values.min(),
+                        first_values.max(), first_values.std()
                     ],
                     second_column: [
-                        second_values.count(),
-                        second_values.mean(),
-                        second_values.median(),
-                        second_values.min(),
-                        second_values.max(),
-                        second_values.std()
+                        second_values.count(), second_values.mean(),
+                        second_values.median(), second_values.min(),
+                        second_values.max(), second_values.std()
                     ]
                 }, index=[
-                    "Count", "Mean", "Median", "Minimum",
-                    "Maximum", "Standard Deviation"
+                    "Count", "Mean", "Median", "Minimum", "Maximum",
+                    "Standard Deviation"
                 ])
 
-                st.dataframe(
-                    stats_data.round(2), width="stretch"
-                )
+                st.dataframe(stats_data.round(2), width="stretch")
 
-                mean_difference = (
-                    first_values.mean() - second_values.mean()
-                )
+                mean_difference = first_values.mean() - second_values.mean()
                 correlation = first_values.corr(second_values)
 
                 metric1, metric2, metric3 = st.columns(3)
-                metric1.metric(
-                    "Mean Difference", f"{mean_difference:.2f}"
-                )
+                metric1.metric("Mean Difference", f"{mean_difference:.2f}")
                 metric2.metric(
                     "Correlation",
-                    f"{correlation:.2f}"
-                    if pd.notna(correlation) else "N/A"
+                    f"{correlation:.2f}" if pd.notna(correlation) else "N/A"
                 )
-                metric3.metric(
-                    "Paired Records", len(paired_data)
-                )
+                metric3.metric("Paired Records", len(paired_data))
 
                 fig, ax = plt.subplots(
                     figsize=(chart_width, chart_height)
                 )
-                stats_data.loc[
-                    ["Mean", "Median"]
-                ].plot(kind="bar", ax=ax)
+                stats_data.loc[["Mean", "Median"]].plot(kind="bar", ax=ax)
                 ax.set_title("Mean and Median Comparison")
                 ax.set_ylabel("Value")
 
                 if show_grid:
-                    ax.grid(
-                        axis="y", linestyle="--", alpha=0.4
-                    )
+                    ax.grid(axis="y", linestyle="--", alpha=0.4)
 
                 fig.tight_layout()
                 st.pyplot(fig)
@@ -569,14 +592,10 @@ if uploaded_file is not None:
                 fig, ax = plt.subplots(
                     figsize=(chart_width, chart_height)
                 )
-                ax.scatter(
-                    first_values, second_values, alpha=0.6
-                )
+                ax.scatter(first_values, second_values, alpha=0.6)
                 ax.set_xlabel(first_column)
                 ax.set_ylabel(second_column)
-                ax.set_title(
-                    f"{first_column} vs {second_column}"
-                )
+                ax.set_title(f"{first_column} vs {second_column}")
 
                 if show_grid:
                     ax.grid(linestyle="--", alpha=0.4)
@@ -585,18 +604,14 @@ if uploaded_file is not None:
                 st.pyplot(fig)
                 plt.close(fig)
             else:
-                st.info(
-                    "No paired valid numerical records found."
-                )
+                st.info("No paired valid numerical records found.")
         else:
             st.info("At least two numerical columns are needed.")
 
     # Correlation
     with st.expander("Correlation Analysis"):
         if len(numerical_columns) >= 2:
-            st.dataframe(
-                df[numerical_columns].corr(), width="stretch"
-            )
+            st.dataframe(df[numerical_columns].corr(), width="stretch")
 
             heatmap_columns = st.multiselect(
                 "Columns for heatmap",
@@ -629,9 +644,7 @@ if uploaded_file is not None:
     # Filter Dataset
     with st.expander("Filter Dataset"):
         filter_columns = st.multiselect(
-            "Choose columns to filter",
-            df.columns,
-            key="filter_columns"
+            "Choose columns to filter", df.columns, key="filter_columns"
         )
 
         filtered_df = df.copy()
@@ -689,12 +702,8 @@ if uploaded_file is not None:
             keep="first" if keep_option == "First" else "last"
         )
 
-        st.write(
-            f"Rows removed: {len(df) - len(duplicate_cleaned)}"
-        )
-        st.dataframe(
-            duplicate_cleaned.head(10), width="stretch"
-        )
+        st.write(f"Rows removed: {len(df) - len(duplicate_cleaned)}")
+        st.dataframe(duplicate_cleaned.head(10), width="stretch")
 
         st.download_button(
             "Download without duplicates",
@@ -723,36 +732,29 @@ if uploaded_file is not None:
         elif missing_method == "Fill numerical values with mean":
             for column in numerical_columns:
                 if missing_cleaned[column].notna().any():
-                    missing_cleaned[column] = (
-                        missing_cleaned[column].fillna(
-                            missing_cleaned[column].mean()
-                        )
+                    missing_cleaned[column] = missing_cleaned[column].fillna(
+                        missing_cleaned[column].mean()
                     )
 
         elif missing_method == "Fill numerical values with median":
             for column in numerical_columns:
                 if missing_cleaned[column].notna().any():
-                    missing_cleaned[column] = (
-                        missing_cleaned[column].fillna(
-                            missing_cleaned[column].median()
-                        )
+                    missing_cleaned[column] = missing_cleaned[column].fillna(
+                        missing_cleaned[column].median()
                     )
 
         else:
             for column in missing_cleaned.columns:
                 mode = missing_cleaned[column].mode()
                 if not mode.empty:
-                    missing_cleaned[column] = (
-                        missing_cleaned[column].fillna(mode.iloc[0])
+                    missing_cleaned[column] = missing_cleaned[column].fillna(
+                        mode.iloc[0]
                     )
 
         st.write(
-            f"Missing values remaining: "
-            f"{missing_cleaned.isna().sum().sum()}"
+            f"Missing values remaining: {missing_cleaned.isna().sum().sum()}"
         )
-        st.dataframe(
-            missing_cleaned.head(10), width="stretch"
-        )
+        st.dataframe(missing_cleaned.head(10), width="stretch")
 
         st.download_button(
             "Download cleaned CSV",
@@ -771,12 +773,8 @@ if uploaded_file is not None:
 
         columns_cleaned = df.drop(columns=columns_to_remove)
 
-        st.write(
-            f"Columns remaining: {len(columns_cleaned.columns)}"
-        )
-        st.dataframe(
-            columns_cleaned.head(10), width="stretch"
-        )
+        st.write(f"Columns remaining: {len(columns_cleaned.columns)}")
+        st.dataframe(columns_cleaned.head(10), width="stretch")
 
         st.download_button(
             "Download dataset without selected columns",
@@ -805,61 +803,46 @@ if uploaded_file is not None:
                     converted = original.astype("string")
 
                 elif new_type == "Integer":
-                    numeric = pd.to_numeric(
-                        original, errors="coerce"
-                    )
+                    numeric = pd.to_numeric(original, errors="coerce")
                     valid_numbers = numeric.dropna()
 
                     if not (valid_numbers % 1 == 0).all():
                         st.error(
-                            "This column has decimal values. "
-                            "Choose Float instead."
+                            "This column has decimal values. Choose Float instead."
                         )
                         converted = None
                     else:
                         converted = numeric.astype("Int64")
 
                 elif new_type == "Float":
-                    converted = pd.to_numeric(
-                        original, errors="coerce"
-                    )
+                    converted = pd.to_numeric(original, errors="coerce")
 
                 elif new_type == "Date/Datetime":
-                    converted = pd.to_datetime(
-                        original, errors="coerce"
-                    )
+                    converted = pd.to_datetime(original, errors="coerce")
 
                 else:
                     converted = original.astype("category")
 
                 if converted is not None:
                     converted_df[dtype_column] = converted
-
                     failed = int(
                         (original.notna() & converted.isna()).sum()
                     )
 
                     st.write(f"Previous type: {original.dtype}")
                     st.write(f"New type: {converted.dtype}")
-                    st.write(
-                        f"Values that could not be converted: {failed}"
-                    )
+                    st.write(f"Values that could not be converted: {failed}")
 
                     if failed:
                         st.warning(
-                            "Some values could not be converted "
-                            "and are now missing."
+                            "Some values could not be converted and are now missing."
                         )
 
-                    st.dataframe(
-                        converted_df.head(10), width="stretch"
-                    )
+                    st.dataframe(converted_df.head(10), width="stretch")
 
                     st.download_button(
                         "Download converted CSV",
-                        converted_df.to_csv(
-                            index=False
-                        ).encode("utf-8"),
+                        converted_df.to_csv(index=False).encode("utf-8"),
                         "converted_dataset.csv",
                         "text/csv"
                     )
@@ -869,13 +852,10 @@ if uploaded_file is not None:
 
     # Combined Cleaning Workflow
     with st.expander("Clean Entire Dataset"):
-        st.write(
-            "Choose the cleaning operations you want to apply together."
-        )
+        st.write("Choose the cleaning operations you want to apply together.")
 
         remove_duplicates = st.checkbox(
-            "Remove duplicate rows",
-            key="combined_remove_duplicates"
+            "Remove duplicate rows", key="combined_remove_duplicates"
         )
 
         if remove_duplicates:
@@ -910,9 +890,7 @@ if uploaded_file is not None:
             original_columns = len(cleaned_df.columns)
 
             if remove_duplicates:
-                keep = (
-                    "first" if duplicate_choice == "First" else "last"
-                )
+                keep = "first" if duplicate_choice == "First" else "last"
                 cleaned_df = cleaned_df.drop_duplicates(keep=keep)
 
             if missing_choice == "Remove rows with missing values":
@@ -923,10 +901,8 @@ if uploaded_file is not None:
                     include="number"
                 ).columns:
                     if cleaned_df[column].notna().any():
-                        cleaned_df[column] = (
-                            cleaned_df[column].fillna(
-                                cleaned_df[column].mean()
-                            )
+                        cleaned_df[column] = cleaned_df[column].fillna(
+                            cleaned_df[column].mean()
                         )
 
             elif missing_choice == "Fill numerical values with median":
@@ -934,24 +910,20 @@ if uploaded_file is not None:
                     include="number"
                 ).columns:
                     if cleaned_df[column].notna().any():
-                        cleaned_df[column] = (
-                            cleaned_df[column].fillna(
-                                cleaned_df[column].median()
-                            )
+                        cleaned_df[column] = cleaned_df[column].fillna(
+                            cleaned_df[column].median()
                         )
 
             elif missing_choice == "Fill all columns with mode":
                 for column in cleaned_df.columns:
                     mode = cleaned_df[column].mode()
                     if not mode.empty:
-                        cleaned_df[column] = (
-                            cleaned_df[column].fillna(mode.iloc[0])
+                        cleaned_df[column] = cleaned_df[column].fillna(
+                            mode.iloc[0]
                         )
 
             if remove_columns:
-                cleaned_df = cleaned_df.drop(
-                    columns=remove_columns
-                )
+                cleaned_df = cleaned_df.drop(columns=remove_columns)
 
             st.session_state["combined_cleaned_df"] = cleaned_df
             st.session_state["combined_cleaning_summary"] = {
