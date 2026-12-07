@@ -1190,6 +1190,52 @@ if uploaded_file is not None:
         else:
             st.info("Upload a second CSV file to compare its size, data quality and column structure with the current dataset.")
 
+    # Random Data Sampling
+    with st.expander("Random Data Sampling"):
+        st.write("Create a smaller sample of the uploaded dataset.")
+        sample_method = st.radio(
+            "Sampling method",
+            ["Random sample", "First rows", "Last rows"],
+            horizontal=True,
+            key="sampling_method"
+        )
+        sample_size = st.number_input(
+            "Number of rows",
+            min_value=1,
+            max_value=len(df),
+            value=min(100, len(df)),
+            step=1,
+            key="sampling_size"
+        )
+
+        if sample_method == "Random sample":
+            sample_seed = st.number_input(
+                "Random seed",
+                min_value=0,
+                max_value=1000000,
+                value=42,
+                step=1,
+                key="sampling_seed"
+            )
+            sampled_df = df.sample(
+                n=int(sample_size),
+                random_state=int(sample_seed)
+            )
+        elif sample_method == "First rows":
+            sampled_df = df.head(int(sample_size))
+        else:
+            sampled_df = df.tail(int(sample_size))
+
+        st.metric("Sample rows", len(sampled_df))
+        st.dataframe(sampled_df, width="stretch")
+        st.download_button(
+            "Download Sampled Dataset",
+            sampled_df.to_csv(index=False).encode("utf-8"),
+            "sampled_dataset.csv",
+            "text/csv",
+            key="download_sampled_dataset"
+        )
+
     # Remove Duplicate Rows
     with st.expander("Remove Duplicate Rows"):
         keep_option = st.radio(
