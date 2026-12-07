@@ -1070,6 +1070,73 @@ if uploaded_file is not None:
         else:
             st.info("Grouped summary requires at least one categorical and one numerical column.")
 
+    # Date and Time Analysis
+    with st.expander("Date and Time Analysis"):
+        date_candidates = []
+        for column in df.columns:
+            if (
+                pd.api.types.is_datetime64_any_dtype(df[column])
+                or "date" in str(column).lower()
+                or "time" in str(column).lower()
+            ):
+                date_candidates.append(column)
+
+        if date_candidates:
+            date_column = st.selectbox(
+                "Choose a date or time column",
+                date_candidates,
+                key="date_analysis_column"
+            )
+            parsed_dates = pd.to_datetime(df[date_column], errors="coerce")
+            valid_dates = parsed_dates.dropna()
+
+            if not valid_dates.empty:
+                date_summary = pd.DataFrame({
+                    "Metric": ["Valid dates", "Invalid or missing dates", "Earliest date", "Latest date"],
+                    "Value": [
+                        len(valid_dates),
+                        len(df) - len(valid_dates),
+                        valid_dates.min().strftime("%Y-%m-%d %H:%M:%S"),
+                        valid_dates.max().strftime("%Y-%m-%d %H:%M:%S")
+                    ]
+                })
+                st.dataframe(date_summary, hide_index=True, width="stretch")
+
+                frequency = st.selectbox(
+                    "Group records by",
+                    ["Day", "Week", "Month", "Quarter", "Year"],
+                    key="date_analysis_frequency"
+                )
+                frequency_map = {
+                    "Day": "D",
+                    "Week": "W",
+                    "Month": "M",
+                    "Quarter": "Q",
+                    "Year": "Y"
+                }
+                date_counts = (
+                    parsed_dates.dropna()
+                    .dt.to_period(frequency_map[frequency])
+                    .value_counts()
+                    .sort_index()
+                )
+                date_counts.index = date_counts.index.astype(str)
+                date_counts = date_counts.rename("Records").reset_index()
+                date_counts.columns = ["Period", "Records"]
+                st.bar_chart(date_counts.set_index("Period"))
+                st.dataframe(date_counts, width="stretch")
+                st.download_button(
+                    "Download Date Analysis",
+                    date_counts.to_csv(index=False).encode("utf-8"),
+                    "date_analysis.csv",
+                    "text/csv",
+                    key="download_date_analysis"
+                )
+            else:
+                st.warning("No valid dates could be read from the selected column.")
+        else:
+            st.info("No likely date or time columns were detected. Use a column name containing 'date' or 'time', or convert a column to a date type first.")
+
     # Remove Duplicate Rows
     with st.expander("Remove Duplicate Rows"):
         keep_option = st.radio(
