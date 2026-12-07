@@ -1027,6 +1027,49 @@ if uploaded_file is not None:
                 key="download_advanced_filtered_dataset"
             )
 
+    # Grouped Data Summary
+    with st.expander("Grouped Data Summary"):
+        if categorical_columns and numerical_columns:
+            group_column = st.selectbox(
+                "Choose a category to group by",
+                categorical_columns,
+                key="group_summary_category"
+            )
+            value_column = st.selectbox(
+                "Choose a numerical column",
+                numerical_columns,
+                key="group_summary_value"
+            )
+            aggregation = st.selectbox(
+                "Aggregation",
+                ["Mean", "Sum", "Minimum", "Maximum", "Median", "Count"],
+                key="group_summary_aggregation"
+            )
+            aggregation_map = {
+                "Mean": "mean",
+                "Sum": "sum",
+                "Minimum": "min",
+                "Maximum": "max",
+                "Median": "median",
+                "Count": "count"
+            }
+            grouped_result = (
+                df.groupby(group_column, dropna=False)[value_column]
+                .agg(aggregation_map[aggregation])
+                .reset_index()
+                .sort_values(value_column, ascending=False)
+            )
+            st.dataframe(grouped_result, width="stretch")
+            st.download_button(
+                "Download Grouped Summary",
+                grouped_result.to_csv(index=False).encode("utf-8"),
+                "grouped_summary.csv",
+                "text/csv",
+                key="download_grouped_summary"
+            )
+        else:
+            st.info("Grouped summary requires at least one categorical and one numerical column.")
+
     # Remove Duplicate Rows
     with st.expander("Remove Duplicate Rows"):
         keep_option = st.radio(
