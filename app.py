@@ -1137,6 +1137,59 @@ if uploaded_file is not None:
         else:
             st.info("No likely date or time columns were detected. Use a column name containing 'date' or 'time', or convert a column to a date type first.")
 
+    # Dataset Comparison
+    with st.expander("Dataset Comparison"):
+        comparison_file = st.file_uploader(
+            "Upload another CSV file to compare",
+            type=["csv"],
+            key="comparison_csv_upload"
+        )
+
+        if comparison_file is not None:
+            try:
+                try:
+                    comparison_df = pd.read_csv(comparison_file)
+                except UnicodeDecodeError:
+                    comparison_file.seek(0)
+                    comparison_df = pd.read_csv(comparison_file, encoding="latin-1")
+
+                comparison_summary = pd.DataFrame({
+                    "Metric": ["Rows", "Columns", "Duplicate Rows", "Missing Values"],
+                    "Current Dataset": [
+                        df.shape[0],
+                        df.shape[1],
+                        int(df.duplicated().sum()),
+                        int(df.isna().sum().sum())
+                    ],
+                    "Comparison Dataset": [
+                        comparison_df.shape[0],
+                        comparison_df.shape[1],
+                        int(comparison_df.duplicated().sum()),
+                        int(comparison_df.isna().sum().sum())
+                    ]
+                })
+                st.subheader("Dataset Overview Comparison")
+                st.dataframe(comparison_summary, hide_index=True, width="stretch")
+
+                current_columns = set(df.columns.astype(str))
+                other_columns = set(comparison_df.columns.astype(str))
+                schema_comparison = pd.DataFrame({
+                    "Column": sorted(current_columns | other_columns)
+                })
+                schema_comparison["In Current Dataset"] = schema_comparison["Column"].isin(current_columns)
+                schema_comparison["In Comparison Dataset"] = schema_comparison["Column"].isin(other_columns)
+                st.subheader("Column Comparison")
+                st.dataframe(schema_comparison, hide_index=True, width="stretch")
+
+                common_columns = sorted(current_columns & other_columns)
+                st.write(f"Common columns: {len(common_columns)}")
+                st.write(f"Only in current dataset: {len(current_columns - other_columns)}")
+                st.write(f"Only in comparison dataset: {len(other_columns - current_columns)}")
+            except (pd.errors.EmptyDataError, pd.errors.ParserError, UnicodeError) as error:
+                st.error(f"Could not read the comparison CSV: {error}")
+        else:
+            st.info("Upload a second CSV file to compare its size, data quality and column structure with the current dataset.")
+
     # Remove Duplicate Rows
     with st.expander("Remove Duplicate Rows"):
         keep_option = st.radio(
