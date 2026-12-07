@@ -890,6 +890,143 @@ if uploaded_file is not None:
             "text/csv"
         )
 
+    # Advanced Multi-Condition Filtering
+    with st.expander("Advanced Multi-Condition Filtering"):
+        st.write(
+            "Build multiple filter conditions and combine them using AND or OR."
+        )
+
+        condition_count = st.number_input(
+            "Number of conditions",
+            min_value=1,
+            max_value=5,
+            value=2,
+            step=1,
+            key="advanced_filter_condition_count"
+        )
+
+        filter_logic = st.radio(
+            "Combine conditions using",
+            ["AND (all conditions must match)", "OR (any condition can match)"],
+            horizontal=True,
+            key="advanced_filter_logic"
+        )
+
+        advanced_conditions = []
+
+        for condition_index in range(int(condition_count)):
+            st.markdown(f"**Condition {condition_index + 1}**")
+            condition_col1, condition_col2, condition_col3 = st.columns(3)
+
+            with condition_col1:
+                condition_column = st.selectbox(
+                    f"Column {condition_index + 1}",
+                    df.columns,
+                    key=f"advanced_filter_column_{condition_index}"
+                )
+
+            with condition_col2:
+                if pd.api.types.is_numeric_dtype(df[condition_column]):
+                    condition_options = [
+                        "Equals", "Not equals", "Greater than",
+                        "Greater than or equal", "Less than",
+                        "Less than or equal", "Is missing", "Is not missing"
+                    ]
+                else:
+                    condition_options = [
+                        "Equals", "Not equals", "Contains",
+                        "Does not contain", "Is missing", "Is not missing"
+                    ]
+
+                condition_operator = st.selectbox(
+                    f"Condition {condition_index + 1} operation",
+                    condition_options,
+                    key=f"advanced_filter_operator_{condition_index}"
+                )
+
+            with condition_col3:
+                condition_value = None
+
+                if condition_operator not in ["Is missing", "Is not missing"]:
+                    if pd.api.types.is_numeric_dtype(df[condition_column]):
+                        condition_value = st.number_input(
+                            f"Value {condition_index + 1}",
+                            value=0.0,
+                            key=f"advanced_filter_value_{condition_index}"
+                        )
+                    else:
+                        condition_value = st.text_input(
+                            f"Value {condition_index + 1}",
+                            key=f"advanced_filter_value_{condition_index}"
+                        )
+
+            advanced_conditions.append(
+                (condition_column, condition_operator, condition_value)
+            )
+
+        if st.button("Apply Advanced Filters", key="apply_advanced_filters"):
+            condition_masks = []
+
+            for condition_column, condition_operator, condition_value in advanced_conditions:
+                column_data = df[condition_column]
+
+                if condition_operator == "Equals":
+                    mask = column_data == condition_value
+                elif condition_operator == "Not equals":
+                    mask = column_data != condition_value
+                elif condition_operator == "Greater than":
+                    mask = column_data > condition_value
+                elif condition_operator == "Greater than or equal":
+                    mask = column_data >= condition_value
+                elif condition_operator == "Less than":
+                    mask = column_data < condition_value
+                elif condition_operator == "Less than or equal":
+                    mask = column_data <= condition_value
+                elif condition_operator == "Contains":
+                    mask = column_data.astype("string").str.contains(
+                        str(condition_value), case=False, na=False, regex=False
+                    )
+                elif condition_operator == "Does not contain":
+                    mask = ~column_data.astype("string").str.contains(
+                        str(condition_value), case=False, na=False, regex=False
+                    )
+                elif condition_operator == "Is missing":
+                    mask = column_data.isna()
+                else:
+                    mask = column_data.notna()
+
+                condition_masks.append(mask.fillna(False))
+
+            if filter_logic.startswith("AND"):
+                combined_mask = condition_masks[0]
+                for condition_mask in condition_masks[1:]:
+                    combined_mask = combined_mask & condition_mask
+            else:
+                combined_mask = condition_masks[0]
+                for condition_mask in condition_masks[1:]:
+                    combined_mask = combined_mask | condition_mask
+
+            advanced_filtered_df = df[combined_mask].copy()
+            st.session_state["advanced_filtered_df"] = advanced_filtered_df
+
+        if "advanced_filtered_df" in st.session_state:
+            advanced_filtered_df = st.session_state["advanced_filtered_df"]
+
+            result_col1, result_col2 = st.columns(2)
+            result_col1.metric("Matching Rows", len(advanced_filtered_df))
+            result_col2.metric("Rows Excluded", len(df) - len(advanced_filtered_df))
+
+            st.subheader("Advanced Filter Results")
+            st.dataframe(advanced_filtered_df, width="stretch")
+
+            st.download_button(
+                "Download Advanced Filter Results",
+                advanced_filtered_df.to_csv(index=False).encode("utf-8"),
+                "advanced_filtered_dataset.csv",
+                "text/csv",
+                key="download_advanced_filtered_dataset"
+            )
+
     # Remove Duplicate Rows
     with st.expander("Remove Duplicate Rows"):
         keep_option = st.radio(
