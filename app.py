@@ -1236,6 +1236,66 @@ if uploaded_file is not None:
             key="download_sampled_dataset"
         )
 
+    # Column Name Tools
+    with st.expander("Column Name Tools"):
+        st.write("Rename columns or standardize their names for easier analysis.")
+        rename_mode = st.radio(
+            "Choose an operation",
+            ["Rename columns manually", "Standardize all column names"],
+            horizontal=True,
+            key="column_name_operation"
+        )
+
+        if rename_mode == "Rename columns manually":
+            selected_column = st.selectbox(
+                "Select a column to rename",
+                df.columns.tolist(),
+                key="manual_rename_column"
+            )
+            new_column_name = st.text_input(
+                "New column name",
+                value=str(selected_column),
+                key="manual_new_column_name"
+            )
+            if st.button("Apply Column Rename", key="apply_manual_column_rename"):
+                cleaned_name = new_column_name.strip()
+                if not cleaned_name:
+                    st.error("Column name cannot be empty.")
+                elif cleaned_name != selected_column and cleaned_name in df.columns:
+                    st.error("A column with that name already exists.")
+                else:
+                    renamed_df = df.rename(columns={selected_column: cleaned_name})
+                    st.session_state["renamed_columns_df"] = renamed_df
+                    st.success("Column renamed successfully.")
+        else:
+            if st.button("Standardize Column Names", key="standardize_column_names"):
+                standardized_columns = (
+                    pd.Index(df.columns.astype(str))
+                    .str.strip()
+                    .str.lower()
+                    .str.replace(r"[^a-z0-9]+", "_", regex=True)
+                    .str.strip("_")
+                )
+                if standardized_columns.duplicated().any():
+                    st.error("Standardizing these names would create duplicate column names. Rename the conflicting columns manually.")
+                else:
+                    renamed_df = df.copy()
+                    renamed_df.columns = standardized_columns
+                    st.session_state["renamed_columns_df"] = renamed_df
+                    st.success("Column names standardized successfully.")
+
+        if "renamed_columns_df" in st.session_state:
+            renamed_df = st.session_state["renamed_columns_df"]
+            st.subheader("Updated Dataset")
+            st.dataframe(renamed_df, width="stretch")
+            st.download_button(
+                "Download Dataset with Updated Column Names",
+                renamed_df.to_csv(index=False).encode("utf-8"),
+                "renamed_columns_dataset.csv",
+                "text/csv",
+                key="download_renamed_columns_dataset"
+            )
+
     # Remove Duplicate Rows
     with st.expander("Remove Duplicate Rows"):
         keep_option = st.radio(
