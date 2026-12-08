@@ -1,63 +1,48 @@
 # Dataset Analyzer
 
-Dataset Analyzer is a Python-based web application built using Streamlit that helps users explore, analyze, visualize, compare, filter, and clean CSV datasets through an interactive interface.
+Dataset Analyzer is a Python-based Streamlit application for exploring, analyzing, visualizing, comparing, filtering, and cleaning CSV datasets through an interactive interface.
 
 ## Features
 
-### 1. Dataset Exploration
-- Upload CSV files.
-- Preview uploaded datasets.
-- View dataset dimensions (rows and columns).
-- Explore column information and data types.
-- View statistical summaries of numerical columns.
+### Dataset Exploration
+- Upload CSV files with encoding fallback.
+- Preview uploaded data and inspect dataset dimensions.
+- Explore column information, data types, unique values, and statistical summaries.
 
-### 2. Data Quality Analysis
-- Analyze missing values in the dataset.
-- Identify duplicate records.
-- Explore unique values in individual columns.
+### Data Quality and Validation
+- Analyze missing values, duplicate records, and unique values.
+- Generate missing-data pattern and completeness reports.
 - Detect numerical outliers using the IQR method.
-- Remove outlier records.
-- Cap outlier values.
+- Remove outlier rows or cap outlier values.
+- Validate numerical columns against user-defined minimum and maximum limits.
+- Analyze text values, blank entries, and text lengths.
 
-### 3. Data Visualization
-- Generate histograms for numerical columns.
-- Create categorical data visualizations.
-- Generate box plots.
-- Create scatter plots.
-- Compare numerical columns.
-- Perform pairwise numerical comparisons.
+### Analysis and Visualization
+- Generate histograms and categorical visualizations.
+- Create box plots and scatter plots.
+- Compare numerical columns and inspect pairwise relationships.
 - Generate correlation matrices and heatmaps.
-- Customize visualization settings.
-
-### 4. Advanced Data Analysis
 - Generate detailed column profiling reports.
-- Analyze numerical data grouped by categories.
-- Perform date and time analysis.
-- Group date records by day, week, month, quarter, and year.
-- Compare two datasets based on their structure and data quality.
+- Analyze frequency distributions for categorical and numerical columns.
+- Summarize numerical values grouped by categories.
+- Analyze date/time columns by day, week, month, quarter, or year.
+- Compare the structure and quality of two CSV datasets.
 
-### 5. Data Filtering and Sampling
-- Filter datasets using multiple conditions.
-- Apply AND/OR logic between filter conditions.
+### Filtering and Data Transformation
+- Apply multiple filter conditions using AND/OR logic.
 - Filter numerical and categorical columns.
-- Generate random samples from datasets.
-- Select the first or last rows.
-- Download filtered and sampled datasets.
+- Create random samples or select the first or last rows.
+- Create calculated numerical columns using arithmetic operations.
+- Rename columns manually or standardize column names.
 
-### 6. Data Cleaning
-- Remove duplicate records.
-- Handle missing values.
-- Fill missing numerical values using mean or median.
-- Handle missing categorical values using mode.
-- Remove unwanted columns.
+### Data Cleaning and Export
+- Remove duplicate records and unwanted columns.
+- Handle missing values using available cleaning options.
 - Convert column data types.
-- Rename columns manually.
-- Standardize column names.
-- Perform multiple cleaning operations through a combined workflow.
-- Download cleaned datasets.
+- Apply multiple cleaning operations in one workflow.
+- Download filtered, sampled, cleaned, and analysis-report CSV files.
 
 ## Technologies Used
-
 - Python
 - Streamlit
 - Pandas
@@ -65,81 +50,46 @@ Dataset Analyzer is a Python-based web application built using Streamlit that he
 
 ## Installation and Setup
 
-### 1. Clone the Repository
+1. Clone the repository:
 
-```bash
-git clone https://github.com/sharmaparth2502/dataset-analyzer.git
-```
+   ```bash
+   git clone https://github.com/sharmaparth2502/dataset-analyzer.git
+   cd dataset-analyzer
+   ```
 
-### 2. Navigate to the Project Directory
+2. Create a virtual environment:
 
-```bash
-cd dataset-analyzer
-```
+   ```bash
+   python -m venv venv
+   ```
 
-### 3. Create a Virtual Environment
+3. Activate it on Windows PowerShell:
 
-```bash
-python -m venv venv
-```
+   ```powershell
+   .\venv\Scripts\Activate.ps1
+   ```
 
-### 4. Activate the Virtual Environment
+4. Install dependencies:
 
-For Windows PowerShell:
+   ```bash
+   pip install -r requirements.txt
+   ```
 
-```powershell
-.\venv\Scripts\Activate.ps1
-```
+5. Run the application:
 
-### 5. Install Dependencies
-
-```bash
-pip install -r requirements.txt
-```
-
-### 6. Run the Application
-
-```bash
-streamlit run app.py
-```
-
-The application will open in your default browser.
-
-## Project Structure
-
-```text
-dataset-analyzer/
-│
-├── app.py
-├── requirements.txt
-├── README.md
-└── venv/
-```
+   ```bash
+   streamlit run app.py
+   ```
 
 ## How to Use
-
-1. Run the Streamlit application.
+1. Start the Streamlit application.
 2. Upload a CSV dataset.
-3. Explore the dataset overview and data quality.
-4. Analyze and visualize numerical and categorical data.
-5. Apply filters and sampling when required.
-6. Clean the dataset using the available cleaning tools.
-7. Download the processed dataset or analysis reports.
-
-## Future Improvements
-
-- Support for additional file formats such as Excel.
-- More advanced statistical analysis.
-- Additional visualization options.
-- Improved data processing capabilities.
-- Enhanced user interface and experience.
+3. Explore the dataset overview and quality reports.
+4. Use analysis, visualization, filtering, and transformation tools.
+5. Clean the dataset when required.
+6. Download the resulting dataset or reports.
 
 ## Author
-
 **Parth Sharma**
 
 GitHub: [sharmaparth2502](https://github.com/sharmaparth2502)
-
----
-
-This project was developed to make dataset exploration, analysis, visualization, and cleaning easier through a simple and interactive web application.
