@@ -1436,6 +1436,68 @@ if uploaded_file is not None:
             else:
                 st.info("No numerical columns are available.")
 
+    # Missing Data Pattern Report
+    with st.expander("Missing Data Pattern Report"):
+        missing_counts = df.isna().sum()
+        missing_report = pd.DataFrame({
+            "Column": df.columns.astype(str),
+            "Missing Values": missing_counts.values,
+            "Completeness (%)": (
+                (1 - missing_counts.values / len(df)) * 100
+            ).round(2)
+        }).sort_values("Missing Values", ascending=False)
+
+        rows_with_missing = df.isna().sum(axis=1)
+        total_missing = int(missing_counts.sum())
+        affected_rows = int((rows_with_missing > 0).sum())
+
+        metric1, metric2, metric3 = st.columns(3)
+        metric1.metric("Total Missing Cells", total_missing)
+        metric2.metric("Rows with Missing Data", affected_rows)
+        metric3.metric(
+            "Rows with Complete Data",
+            int((rows_with_missing == 0).sum())
+        )
+
+        st.subheader("Missing Values by Column")
+        st.dataframe(missing_report, hide_index=True, width="stretch")
+
+        if total_missing > 0:
+            st.bar_chart(
+                missing_report.set_index("Column")["Missing Values"]
+            )
+            st.subheader("Rows with Missing Values")
+            missing_rows = df[rows_with_missing > 0].copy()
+            missing_rows.insert(
+                0,
+                "Missing Cells in Row",
+                rows_with_missing[rows_with_missing > 0].values
+            )
+            st.dataframe(missing_rows.head(50), width="stretch")
+            st.download_button(
+                "Download Missing Data Report",
+                missing_report.to_csv(index=False).encode("utf-8"),
+                "missing_data_report.csv",
+                "text/csv",
+                key="download_missing_data_report"
+            )
+            st.download_button(
+                "Download Rows with Missing Values",
+                missing_rows.to_csv(index=False).encode("utf-8"),
+                "rows_with_missing_values.csv",
+                "text/csv",
+                key="download_rows_with_missing"
+            )
+        else:
+            st.success("The dataset does not contain missing values.")
+            st.download_button(
+                "Download Completeness Report",
+                missing_report.to_csv(index=False).encode("utf-8"),
+                "data_completeness_report.csv",
+                "text/csv",
+                key="download_completeness_report"
+            )
+
     # Remove Duplicate Rows
     with st.expander("Remove Duplicate Rows"):
         keep_option = st.radio(
