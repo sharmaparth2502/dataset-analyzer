@@ -1498,6 +1498,59 @@ if uploaded_file is not None:
                 key="download_completeness_report"
             )
 
+    # Text Column Analysis
+    with st.expander("Text Column Analysis"):
+        text_columns = df.select_dtypes(
+            include=["object", "string", "category"]
+        ).columns.tolist()
+
+        if text_columns:
+            text_column = st.selectbox(
+                "Select a text column",
+                text_columns,
+                key="text_analysis_column"
+            )
+            text_values = df[text_column].dropna().astype(str)
+            text_lengths = text_values.str.len()
+
+            if not text_values.empty:
+                blank_count = int(text_values.str.strip().eq("").sum())
+                metric1, metric2, metric3 = st.columns(3)
+                metric1.metric("Non-missing Text Values", len(text_values))
+                metric2.metric("Blank Text Values", blank_count)
+                metric3.metric("Unique Text Values", int(text_values.nunique()))
+
+                length_summary = pd.DataFrame({
+                    "Metric": ["Minimum Length", "Average Length", "Maximum Length"],
+                    "Value": [
+                        int(text_lengths.min()),
+                        round(float(text_lengths.mean()), 2),
+                        int(text_lengths.max())
+                    ]
+                })
+                st.subheader("Text Length Summary")
+                st.dataframe(length_summary, hide_index=True, width="stretch")
+                st.subheader("Most Common Values")
+                common_values = (
+                    text_values.value_counts()
+                    .head(20)
+                    .rename_axis("Text")
+                    .reset_index(name="Frequency")
+                )
+                st.dataframe(common_values, width="stretch")
+                st.bar_chart(common_values.set_index("Text")["Frequency"])
+                st.download_button(
+                    "Download Text Analysis",
+                    common_values.to_csv(index=False).encode("utf-8"),
+                    "text_column_analysis.csv",
+                    "text/csv",
+                    key="download_text_analysis"
+                )
+            else:
+                st.info("The selected column has no non-missing text values.")
+        else:
+            st.info("No text or categorical columns are available.")
+
     # Remove Duplicate Rows
     with st.expander("Remove Duplicate Rows"):
         keep_option = st.radio(
