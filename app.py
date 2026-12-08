@@ -1355,6 +1355,87 @@ if uploaded_file is not None:
         else:
             st.info("Data validation requires at least one numerical column.")
 
+    # Frequency Distribution Analysis
+    with st.expander("Frequency Distribution Analysis"):
+        distribution_type = st.radio(
+            "Choose column type",
+            ["Categorical", "Numerical"],
+            horizontal=True,
+            key="frequency_distribution_type"
+        )
+
+        if distribution_type == "Categorical":
+            if categorical_columns:
+                frequency_column = st.selectbox(
+                    "Select a categorical column",
+                    categorical_columns,
+                    key="categorical_frequency_column"
+                )
+                frequency_table = (
+                    df[frequency_column]
+                    .value_counts(dropna=False)
+                    .rename_axis("Value")
+                    .reset_index(name="Frequency")
+                )
+                frequency_table["Percentage"] = (
+                    frequency_table["Frequency"] / len(df) * 100
+                ).round(2)
+                st.dataframe(frequency_table.head(30), width="stretch")
+                st.bar_chart(
+                    frequency_table.head(20).set_index("Value")["Frequency"]
+                )
+                st.download_button(
+                    "Download Frequency Table",
+                    frequency_table.to_csv(index=False).encode("utf-8"),
+                    "categorical_frequency.csv",
+                    "text/csv",
+                    key="download_categorical_frequency"
+                )
+            else:
+                st.info("No categorical columns are available.")
+        else:
+            if numerical_columns:
+                frequency_column = st.selectbox(
+                    "Select a numerical column",
+                    numerical_columns,
+                    key="numerical_frequency_column"
+                )
+                bin_count = st.slider(
+                    "Number of intervals",
+                    min_value=5,
+                    max_value=30,
+                    value=10,
+                    key="numerical_frequency_bins"
+                )
+                numeric_values = df[frequency_column].dropna()
+
+                if not numeric_values.empty:
+                    frequency_counts = pd.cut(
+                        numeric_values,
+                        bins=bin_count,
+                        include_lowest=True
+                    ).value_counts().sort_index()
+                    frequency_table = pd.DataFrame({
+                        "Interval": frequency_counts.index.astype(str),
+                        "Frequency": frequency_counts.values
+                    })
+                    frequency_table["Percentage"] = (
+                        frequency_table["Frequency"] / len(numeric_values) * 100
+                    ).round(2)
+                    st.dataframe(frequency_table, width="stretch")
+                    st.bar_chart(frequency_table.set_index("Interval")["Frequency"])
+                    st.download_button(
+                        "Download Numerical Frequency Table",
+                        frequency_table.to_csv(index=False).encode("utf-8"),
+                        "numerical_frequency.csv",
+                        "text/csv",
+                        key="download_numerical_frequency"
+                    )
+                else:
+                    st.info("The selected column has no numerical values to analyze.")
+            else:
+                st.info("No numerical columns are available.")
+
     # Remove Duplicate Rows
     with st.expander("Remove Duplicate Rows"):
         keep_option = st.radio(
