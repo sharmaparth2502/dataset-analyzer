@@ -1551,6 +1551,76 @@ if uploaded_file is not None:
         else:
             st.info("No text or categorical columns are available.")
 
+    # Calculated Column Creator
+    with st.expander("Calculated Column Creator"):
+        st.write("Create a new numerical column using two existing numerical columns.")
+        if len(numerical_columns) >= 2:
+            left_column = st.selectbox(
+                "First numerical column",
+                numerical_columns,
+                key="calculated_left_column"
+            )
+            right_column = st.selectbox(
+                "Second numerical column",
+                numerical_columns,
+                index=1,
+                key="calculated_right_column"
+            )
+            calculation = st.selectbox(
+                "Operation",
+                ["Addition", "Subtraction", "Multiplication", "Division"],
+                key="calculated_operation"
+            )
+            new_column_name = st.text_input(
+                "New column name",
+                value="calculated_value",
+                key="calculated_column_name"
+            )
+
+            if st.button("Create Calculated Column", key="create_calculated_column"):
+                clean_name = new_column_name.strip()
+                if not clean_name:
+                    st.error("Please enter a name for the new column.")
+                elif clean_name in df.columns:
+                    st.error("A column with this name already exists.")
+                else:
+                    left_values = df[left_column]
+                    right_values = df[right_column]
+
+                    if calculation == "Addition":
+                        calculated_values = left_values + right_values
+                    elif calculation == "Subtraction":
+                        calculated_values = left_values - right_values
+                    elif calculation == "Multiplication":
+                        calculated_values = left_values * right_values
+                    else:
+                        calculated_values = left_values.div(
+                            right_values.replace(0, float("nan"))
+                        )
+
+                    calculated_values = calculated_values.replace(
+                        [float("inf"), float("-inf")], float("nan")
+                    )
+                    calculated_df = df.copy()
+                    calculated_df[clean_name] = calculated_values
+                    st.session_state["calculated_column_result"] = calculated_df
+                    st.session_state["calculated_column_name_result"] = clean_name
+                    st.success("Calculated column created.")
+
+            if "calculated_column_result" in st.session_state:
+                calculated_df = st.session_state["calculated_column_result"]
+                st.subheader("Dataset with Calculated Column")
+                st.dataframe(calculated_df.head(50), width="stretch")
+                st.download_button(
+                    "Download Dataset with Calculated Column",
+                    calculated_df.to_csv(index=False).encode("utf-8"),
+                    "dataset_with_calculated_column.csv",
+                    "text/csv",
+                    key="download_calculated_column_dataset"
+                )
+        else:
+            st.info("At least two numerical columns are required.")
+
     # Remove Duplicate Rows
     with st.expander("Remove Duplicate Rows"):
         keep_option = st.radio(
