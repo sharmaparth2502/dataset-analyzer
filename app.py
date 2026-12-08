@@ -1296,6 +1296,65 @@ if uploaded_file is not None:
                 key="download_renamed_columns_dataset"
             )
 
+    # Data Validation Checks
+    with st.expander("Data Validation Checks"):
+        st.write("Check whether numerical values fall within limits you define.")
+        if numerical_columns:
+            validation_column = st.selectbox(
+                "Select a numerical column",
+                numerical_columns,
+                key="validation_column"
+            )
+            valid_values = df[validation_column].dropna()
+
+            if not valid_values.empty:
+                default_min = float(valid_values.min())
+                default_max = float(valid_values.max())
+
+                lower_limit = st.number_input(
+                    "Minimum allowed value",
+                    value=default_min,
+                    key="validation_lower_limit"
+                )
+                upper_limit = st.number_input(
+                    "Maximum allowed value",
+                    value=default_max,
+                    key="validation_upper_limit"
+                )
+
+                if lower_limit <= upper_limit:
+                    invalid_mask = (
+                        (df[validation_column] < lower_limit)
+                        | (df[validation_column] > upper_limit)
+                    ).fillna(False)
+                    invalid_rows = df[invalid_mask].copy()
+                    valid_count = int((~invalid_mask & df[validation_column].notna()).sum())
+                    missing_count = int(df[validation_column].isna().sum())
+
+                    metric1, metric2, metric3 = st.columns(3)
+                    metric1.metric("Valid Values", valid_count)
+                    metric2.metric("Outside Limits", len(invalid_rows))
+                    metric3.metric("Missing Values", missing_count)
+
+                    if invalid_rows.empty:
+                        st.success("All non-missing values are within the selected limits.")
+                    else:
+                        st.warning(f"{len(invalid_rows)} rows are outside the allowed range.")
+                        st.dataframe(invalid_rows, width="stretch")
+                        st.download_button(
+                            "Download Invalid Rows",
+                            invalid_rows.to_csv(index=False).encode("utf-8"),
+                            "invalid_rows.csv",
+                            "text/csv",
+                            key="download_invalid_rows"
+                        )
+                else:
+                    st.error("The minimum allowed value cannot be greater than the maximum.")
+            else:
+                st.info("The selected column does not contain any numerical values.")
+        else:
+            st.info("Data validation requires at least one numerical column.")
+
     # Remove Duplicate Rows
     with st.expander("Remove Duplicate Rows"):
         keep_option = st.radio(
