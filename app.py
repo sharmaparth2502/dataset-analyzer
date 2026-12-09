@@ -1666,6 +1666,95 @@ if uploaded_file is not None:
             key="download_dataset_quality_scorecard"
         )
 
+    # Text Data Normalization
+    with st.expander("Text Data Normalization"):
+        text_columns_for_cleaning = df.select_dtypes(
+            include=["object", "string"]
+        ).columns.tolist()
+
+        if text_columns_for_cleaning:
+            selected_text_columns = st.multiselect(
+                "Select text columns to normalize",
+                text_columns_for_cleaning,
+                default=[],
+                key="text_normalization_columns"
+            )
+            trim_whitespace = st.checkbox(
+                "Remove leading and trailing whitespace",
+                value=True,
+                key="normalize_trim_whitespace"
+            )
+            collapse_spaces = st.checkbox(
+                "Replace repeated spaces with a single space",
+                value=False,
+                key="normalize_collapse_spaces"
+            )
+            change_case = st.selectbox(
+                "Text case",
+                ["Keep original case", "Lowercase", "Uppercase", "Title Case"],
+                key="normalize_text_case"
+            )
+            convert_empty_to_missing = st.checkbox(
+                "Convert empty text values to missing values",
+                value=True,
+                key="normalize_empty_to_missing"
+            )
+
+            if selected_text_columns and st.button(
+                "Preview Normalized Data",
+                key="preview_text_normalization"
+            ):
+                normalized_df = df.copy()
+                changed_counts = {}
+
+                for column in selected_text_columns:
+                    original_values = normalized_df[column].astype("string")
+                    updated_values = original_values.copy()
+                    if trim_whitespace:
+                        updated_values = updated_values.str.strip()
+                    if collapse_spaces:
+                        updated_values = updated_values.str.replace(r"\s+", " ", regex=True)
+                    if change_case == "Lowercase":
+                        updated_values = updated_values.str.lower()
+                    elif change_case == "Uppercase":
+                        updated_values = updated_values.str.upper()
+                    elif change_case == "Title Case":
+                        updated_values = updated_values.str.title()
+                    if convert_empty_to_missing:
+                        updated_values = updated_values.replace("", pd.NA)
+
+                    changed_counts[column] = int(
+                        (original_values.fillna("<NA>") != updated_values.fillna("<NA>")).sum()
+                    )
+                    normalized_df[column] = updated_values
+
+                st.session_state["normalized_text_dataset"] = normalized_df
+                st.session_state["normalized_text_change_counts"] = changed_counts
+
+            if "normalized_text_dataset" in st.session_state:
+                normalized_df = st.session_state["normalized_text_dataset"]
+                change_counts = st.session_state.get("normalized_text_change_counts", {})
+                st.subheader("Normalization Preview")
+                st.dataframe(normalized_df.head(50), width="stretch")
+                if change_counts:
+                    change_report = pd.DataFrame({
+                        "Column": list(change_counts.keys()),
+                        "Changed Values": list(change_counts.values())
+                    })
+                    st.dataframe(change_report, hide_index=True, width="stretch")
+
+                st.download_button(
+                    "Download Normalized Dataset",
+                    normalized_df.to_csv(index=False).encode("utf-8"),
+                    "normalized_text_dataset.csv",
+                    "text/csv",
+                    key="download_normalized_text_dataset"
+                )
+            elif not selected_text_columns:
+                st.info("Select at least one text column to preview normalization.")
+        else:
+            st.info("No text columns are available for normalization.")
+
     # Remove Duplicate Rows
     with st.expander("Remove Duplicate Rows"):
         keep_option = st.radio(
