@@ -1621,6 +1621,51 @@ if uploaded_file is not None:
         else:
             st.info("At least two numerical columns are required.")
 
+    # Dataset Quality Scorecard
+    with st.expander("Dataset Quality Scorecard"):
+        total_cells = int(df.shape[0] * df.shape[1])
+        missing_cells = int(df.isna().sum().sum())
+        duplicate_rows = int(df.duplicated().sum())
+        completeness_score = ((total_cells - missing_cells) / total_cells * 100) if total_cells else 100.0
+        duplicate_free_score = ((len(df) - duplicate_rows) / len(df) * 100) if len(df) else 100.0
+        columns_with_missing = int((df.isna().sum() > 0).sum())
+        fully_complete_columns = int((df.isna().sum() == 0).sum())
+
+        score_col1, score_col2, score_col3 = st.columns(3)
+        score_col1.metric("Data Completeness", f"{completeness_score:.1f}%")
+        score_col2.metric("Duplicate-Free Rows", f"{duplicate_free_score:.1f}%")
+        score_col3.metric("Columns with Missing Data", columns_with_missing)
+
+        quality_details = pd.DataFrame({
+            "Quality Check": [
+                "Total Rows", "Total Columns", "Total Cells", "Missing Cells",
+                "Rows with Missing Values", "Duplicate Rows",
+                "Columns with Missing Data", "Fully Complete Columns",
+                "Data Completeness (%)", "Duplicate-Free Rows (%)"
+            ],
+            "Result": [
+                len(df), len(df.columns), total_cells, missing_cells,
+                int(df.isna().any(axis=1).sum()), duplicate_rows,
+                columns_with_missing, fully_complete_columns,
+                round(completeness_score, 2), round(duplicate_free_score, 2)
+            ]
+        })
+
+        st.subheader("Quality Check Details")
+        st.dataframe(quality_details, hide_index=True, width="stretch")
+        if missing_cells == 0 and duplicate_rows == 0:
+            st.success("No missing values or duplicate rows were found.")
+        else:
+            st.info("Review the quality details above to identify areas that may need cleaning.")
+
+        st.download_button(
+            "Download Dataset Quality Scorecard",
+            quality_details.to_csv(index=False).encode("utf-8"),
+            "dataset_quality_scorecard.csv",
+            "text/csv",
+            key="download_dataset_quality_scorecard"
+        )
+
     # Remove Duplicate Rows
     with st.expander("Remove Duplicate Rows"):
         keep_option = st.radio(
