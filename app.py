@@ -1870,6 +1870,25 @@ if uploaded_file is not None:
         else:
             st.info("Select one or more columns to check for duplicate combinations.")
 
+    # Categorical One-Hot Encoding
+    with st.expander("Categorical One-Hot Encoding"):
+        onehot_columns = st.multiselect("Select categorical columns", categorical_columns, key="onehot_columns")
+        drop_first_category = st.checkbox("Drop the first category from each encoded column", value=False, key="onehot_drop_first")
+        if st.button("Create one-hot encoded dataset", key="create_onehot_dataset"):
+            if not onehot_columns:
+                st.error("Select at least one categorical column.")
+            else:
+                try:
+                    onehot_result = pd.get_dummies(df, columns=onehot_columns, drop_first=drop_first_category, dtype=int)
+                    st.session_state["onehot_dataset_result"] = onehot_result
+                except (ValueError, TypeError) as error:
+                    st.error(f"Encoding failed: {error}")
+        if "onehot_dataset_result" in st.session_state:
+            onehot_result = st.session_state["onehot_dataset_result"]
+            st.write(f"Original columns: {len(df.columns)} | Encoded columns: {len(onehot_result.columns)}")
+            st.dataframe(onehot_result.head(20), width="stretch")
+            st.download_button("Download one-hot encoded CSV", onehot_result.to_csv(index=False).encode("utf-8"), "one_hot_encoded_dataset.csv", "text/csv", key="download_onehot_dataset")
+
     # Remove Duplicate Rows
     with st.expander("Remove Duplicate Rows"):
         keep_option = st.radio(
