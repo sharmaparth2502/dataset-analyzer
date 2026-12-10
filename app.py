@@ -1755,6 +1755,17 @@ if uploaded_file is not None:
         else:
             st.info("No text columns are available for normalization.")
 
+    # Column Value Explorer
+    with st.expander("Column Value Explorer"):
+        explore_column = st.selectbox("Select a column to explore", df.columns, key="value_explorer_column")
+        explore_series = df[explore_column]
+        value_counts = explore_series.value_counts(dropna=False).head(30)
+        value_table = value_counts.rename_axis("Value").reset_index(name="Count")
+        value_table["Percentage"] = (value_table["Count"] / len(df) * 100).round(2)
+        st.write(f"Distinct values: {explore_series.nunique(dropna=True)}")
+        st.dataframe(value_table, hide_index=True, width="stretch")
+        st.download_button("Download value distribution", value_table.to_csv(index=False).encode("utf-8"), "column_value_distribution.csv", "text/csv", key="download_value_distribution")
+
     # Remove Duplicate Rows
     with st.expander("Remove Duplicate Rows"):
         keep_option = st.radio(
