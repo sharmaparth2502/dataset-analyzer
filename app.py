@@ -1804,6 +1804,33 @@ if uploaded_file is not None:
                 st.dataframe(test_result.head(10), width="stretch")
                 st.download_button("Download testing CSV", test_result.to_csv(index=False).encode("utf-8"), "testing_dataset.csv", "text/csv", key="download_testing_dataset")
 
+    # Date Feature Extraction
+    with st.expander("Date Feature Extraction"):
+        date_column = st.selectbox("Select a date column", df.columns, key="date_feature_column")
+        date_new_prefix = st.text_input("New column prefix", value="date", key="date_feature_prefix").strip()
+        date_parts = st.multiselect("Date parts to extract", ["Year", "Month", "Day", "Day of Week", "Quarter", "Is Weekend"], default=["Year", "Month", "Day"], key="date_feature_parts")
+        if st.button("Extract date features", key="extract_date_features"):
+            parsed_dates = pd.to_datetime(df[date_column], errors="coerce")
+            if parsed_dates.notna().sum() == 0:
+                st.error("No valid dates were found in the selected column.")
+            elif not date_new_prefix:
+                st.error("Enter a prefix for the new columns.")
+            else:
+                date_result = df.copy()
+                date_extractors = {"Year": parsed_dates.dt.year, "Month": parsed_dates.dt.month, "Day": parsed_dates.dt.day, "Day of Week": parsed_dates.dt.dayofweek, "Quarter": parsed_dates.dt.quarter, "Is Weekend": parsed_dates.dt.dayofweek.isin([5, 6])}
+                for part in date_parts:
+                    new_name = f"{date_new_prefix}_{part.lower().replace(' ', '_')}"
+                    if new_name in date_result.columns:
+                        st.error(f"Column '{new_name}' already exists. Choose another prefix.")
+                        break
+                    date_result[new_name] = date_extractors[part]
+                else:
+                    st.session_state["date_feature_result"] = date_result
+        if "date_feature_result" in st.session_state:
+            date_result = st.session_state["date_feature_result"]
+            st.dataframe(date_result.head(20), width="stretch")
+            st.download_button("Download dataset with date features", date_result.to_csv(index=False).encode("utf-8"), "dataset_with_date_features.csv", "text/csv", key="download_date_features")
+
     # Remove Duplicate Rows
     with st.expander("Remove Duplicate Rows"):
         keep_option = st.radio(
