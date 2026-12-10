@@ -1831,6 +1831,30 @@ if uploaded_file is not None:
             st.dataframe(date_result.head(20), width="stretch")
             st.download_button("Download dataset with date features", date_result.to_csv(index=False).encode("utf-8"), "dataset_with_date_features.csv", "text/csv", key="download_date_features")
 
+    # Numerical Binning
+    with st.expander("Numerical Binning"):
+        if numerical_columns:
+            bin_column = st.selectbox("Select numerical column", numerical_columns, key="bin_numeric_column")
+            bin_count = st.slider("Number of bins", 2, 20, 5, key="numeric_bin_count")
+            bin_name = st.text_input("New category column name", value=f"{bin_column}_group", key="numeric_bin_name").strip()
+            if st.button("Create numerical bins", key="create_numeric_bins"):
+                if not bin_name:
+                    st.error("Enter a name for the new column.")
+                elif bin_name in df.columns:
+                    st.error("That column name already exists.")
+                elif df[bin_column].dropna().nunique() < 2:
+                    st.error("At least two distinct numerical values are required.")
+                else:
+                    binned_result = df.copy()
+                    binned_result[bin_name] = pd.cut(binned_result[bin_column], bins=bin_count, include_lowest=True, duplicates="drop")
+                    st.session_state["numeric_binning_result"] = binned_result
+            if "numeric_binning_result" in st.session_state:
+                binned_result = st.session_state["numeric_binning_result"]
+                st.dataframe(binned_result[[bin_column, bin_name]].head(30), width="stretch")
+                st.download_button("Download binned dataset", binned_result.to_csv(index=False).encode("utf-8"), "binned_dataset.csv", "text/csv", key="download_binned_dataset")
+        else:
+            st.info("No numerical columns are available for binning.")
+
     # Remove Duplicate Rows
     with st.expander("Remove Duplicate Rows"):
         keep_option = st.radio(
