@@ -1766,6 +1766,21 @@ if uploaded_file is not None:
         st.dataframe(value_table, hide_index=True, width="stretch")
         st.download_button("Download value distribution", value_table.to_csv(index=False).encode("utf-8"), "column_value_distribution.csv", "text/csv", key="download_value_distribution")
 
+    # Pivot Table Builder
+    with st.expander("Pivot Table Builder"):
+        pivot_index = st.multiselect("Group rows by", df.columns, key="pivot_index_columns")
+        pivot_values = st.multiselect("Values to summarize", numerical_columns, key="pivot_value_columns")
+        pivot_agg = st.selectbox("Summary operation", ["sum", "mean", "median", "min", "max", "count"], key="pivot_aggregation")
+        if pivot_index and pivot_values:
+            try:
+                pivot_result = pd.pivot_table(df, index=pivot_index, values=pivot_values, aggfunc=pivot_agg, dropna=False).reset_index()
+                st.dataframe(pivot_result, width="stretch")
+                st.download_button("Download pivot table", pivot_result.to_csv(index=False).encode("utf-8"), "pivot_table.csv", "text/csv", key="download_pivot_table")
+            except (ValueError, TypeError) as error:
+                st.error(f"Could not create pivot table: {error}")
+        else:
+            st.info("Choose at least one grouping column and one numerical value column.")
+
     # Remove Duplicate Rows
     with st.expander("Remove Duplicate Rows"):
         keep_option = st.radio(
