@@ -1781,6 +1781,29 @@ if uploaded_file is not None:
         else:
             st.info("Choose at least one grouping column and one numerical value column.")
 
+    # Train-Test Dataset Split
+    with st.expander("Train-Test Dataset Split"):
+        test_fraction = st.slider("Test dataset size (%)", 10, 50, 20, 5, key="split_test_fraction")
+        split_seed = st.number_input("Random seed", min_value=0, max_value=999999, value=42, step=1, key="split_random_seed")
+        if st.button("Create train-test split", key="create_train_test_split"):
+            shuffled = df.sample(frac=1, random_state=int(split_seed))
+            split_at = int(len(shuffled) * (1 - test_fraction / 100))
+            train_result = shuffled.iloc[:split_at].copy()
+            test_result = shuffled.iloc[split_at:].copy()
+            st.session_state["train_test_split_result"] = (train_result, test_result)
+        if "train_test_split_result" in st.session_state:
+            train_result, test_result = st.session_state["train_test_split_result"]
+            st.write(f"Training rows: {len(train_result)} | Testing rows: {len(test_result)}")
+            split_col1, split_col2 = st.columns(2)
+            with split_col1:
+                st.subheader("Training Dataset")
+                st.dataframe(train_result.head(10), width="stretch")
+                st.download_button("Download training CSV", train_result.to_csv(index=False).encode("utf-8"), "training_dataset.csv", "text/csv", key="download_training_dataset")
+            with split_col2:
+                st.subheader("Testing Dataset")
+                st.dataframe(test_result.head(10), width="stretch")
+                st.download_button("Download testing CSV", test_result.to_csv(index=False).encode("utf-8"), "testing_dataset.csv", "text/csv", key="download_testing_dataset")
+
     # Remove Duplicate Rows
     with st.expander("Remove Duplicate Rows"):
         keep_option = st.radio(
