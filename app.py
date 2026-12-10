@@ -1889,6 +1889,29 @@ if uploaded_file is not None:
             st.dataframe(onehot_result.head(20), width="stretch")
             st.download_button("Download one-hot encoded CSV", onehot_result.to_csv(index=False).encode("utf-8"), "one_hot_encoded_dataset.csv", "text/csv", key="download_onehot_dataset")
 
+    # Correlation Pair Ranking
+    with st.expander("Correlation Pair Ranking"):
+        if len(numerical_columns) >= 2:
+            correlation_threshold = st.slider("Minimum absolute correlation", 0.0, 1.0, 0.5, 0.05, key="correlation_pair_threshold")
+            correlation_method = st.selectbox("Correlation method", ["pearson", "spearman", "kendall"], key="correlation_pair_method")
+            corr_matrix = df[numerical_columns].corr(method=correlation_method)
+            pair_rows = []
+            for i, first_col in enumerate(numerical_columns):
+                for second_col in numerical_columns[i + 1:]:
+                    corr_value = corr_matrix.loc[first_col, second_col]
+                    if pd.notna(corr_value) and abs(corr_value) >= correlation_threshold:
+                        pair_rows.append({"Column 1": first_col, "Column 2": second_col, "Correlation": round(float(corr_value), 4), "Relationship": "Positive" if corr_value > 0 else "Negative" if corr_value < 0 else "None"})
+            pair_result = pd.DataFrame(pair_rows, columns=["Column 1", "Column 2", "Correlation", "Relationship"])
+            if pair_result.empty:
+                st.info("No column pairs meet the selected correlation threshold.")
+            else:
+                pair_result["Absolute Correlation"] = pair_result["Correlation"].abs()
+                pair_result = pair_result.sort_values("Absolute Correlation", ascending=False).drop(columns="Absolute Correlation")
+                st.dataframe(pair_result, hide_index=True, width="stretch")
+                st.download_button("Download correlation pair report", pair_result.to_csv(index=False).encode("utf-8"), "correlation_pair_report.csv", "text/csv", key="download_correlation_pairs")
+        else:
+            st.info("At least two numerical columns are required to compare correlations.")
+
     # Remove Duplicate Rows
     with st.expander("Remove Duplicate Rows"):
         keep_option = st.radio(
