@@ -1855,6 +1855,21 @@ if uploaded_file is not None:
         else:
             st.info("No numerical columns are available for binning.")
 
+    # Duplicate Check by Selected Columns
+    with st.expander("Duplicate Check by Selected Columns"):
+        duplicate_subset_columns = st.multiselect("Choose columns that define a duplicate", df.columns, key="duplicate_subset_columns")
+        if duplicate_subset_columns:
+            subset_duplicate_mask = df.duplicated(subset=duplicate_subset_columns, keep=False)
+            subset_duplicates = df.loc[subset_duplicate_mask].sort_values(duplicate_subset_columns)
+            st.write(f"Rows involved in duplicate groups: {int(subset_duplicate_mask.sum())}")
+            if subset_duplicates.empty:
+                st.success("No duplicates were found for the selected columns.")
+            else:
+                st.dataframe(subset_duplicates, width="stretch")
+                st.download_button("Download matching duplicate rows", subset_duplicates.to_csv(index=False).encode("utf-8"), "selected_column_duplicates.csv", "text/csv", key="download_subset_duplicates")
+        else:
+            st.info("Select one or more columns to check for duplicate combinations.")
+
     # Remove Duplicate Rows
     with st.expander("Remove Duplicate Rows"):
         keep_option = st.radio(
