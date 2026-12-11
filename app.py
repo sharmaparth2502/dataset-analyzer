@@ -2292,6 +2292,61 @@ if uploaded_file is not None:
                 key="download_value_replaced_dataset"
             )
 
+
+    # Numerical Data Scaling
+    with st.expander("Numerical Data Scaling"):
+        st.write("Scale selected numerical columns using Min-Max scaling or Z-score standardization.")
+        if numerical_columns:
+            scaling_columns = st.multiselect(
+                "Select columns to scale", numerical_columns,
+                key="scaling_columns"
+            )
+            scaling_method = st.selectbox(
+                "Scaling method", ["Min-Max (0 to 1)", "Z-score"],
+                key="scaling_method"
+            )
+            if scaling_columns:
+                scaled_df = df.copy()
+                scaling_summary = []
+                for column in scaling_columns:
+                    values = pd.to_numeric(scaled_df[column], errors="coerce")
+                    if scaling_method == "Min-Max (0 to 1)":
+                        minimum, maximum = values.min(), values.max()
+                        if pd.isna(minimum) or pd.isna(maximum):
+                            st.warning(f"{column}: no valid values to scale.")
+                            continue
+                        if maximum == minimum:
+                            scaled_df[column] = values.where(values.isna(), 0.0)
+                        else:
+                            scaled_df[column] = (values - minimum) / (maximum - minimum)
+                    else:
+                        mean, std = values.mean(), values.std()
+                        if pd.isna(mean):
+                            st.warning(f"{column}: no valid values to scale.")
+                            continue
+                        if pd.isna(std) or std == 0:
+                            scaled_df[column] = values.where(values.isna(), 0.0)
+                        else:
+                            scaled_df[column] = (values - mean) / std
+                    scaling_summary.append({
+                        "Column": column,
+                        "Method": scaling_method,
+                        "Valid Values": int(values.notna().sum())
+                    })
+                if scaling_summary:
+                    st.dataframe(pd.DataFrame(scaling_summary), hide_index=True, width="stretch")
+                    st.dataframe(scaled_df.head(50), width="stretch")
+                    st.download_button(
+                        "Download Scaled Dataset",
+                        scaled_df.to_csv(index=False).encode("utf-8"),
+                        "scaled_dataset.csv", "text/csv",
+                        key="download_scaled_dataset"
+                    )
+            else:
+                st.info("Select at least one numerical column.")
+        else:
+            st.info("No numerical columns are available for scaling.")
+
     st.divider()
     st.success("Dataset analysis finished.")
 
