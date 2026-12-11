@@ -2421,6 +2421,35 @@ if uploaded_file is not None:
             key="download_detailed_column_statistics"
         )
 
+
+    # Selective Dataset Export
+    with st.expander("Selective Dataset Export"):
+        st.write("Choose the columns and rows to include in a separate CSV export.")
+        export_columns = st.multiselect(
+            "Columns to include", df.columns.tolist(),
+            default=df.columns.tolist(), key="selective_export_columns"
+        )
+        export_limit = st.number_input(
+            "Maximum number of rows (0 means all rows)",
+            min_value=0, max_value=len(df), value=0,
+            step=1, key="selective_export_limit"
+        )
+        if export_columns:
+            selective_export_df = df[export_columns].copy()
+            if int(export_limit) > 0:
+                selective_export_df = selective_export_df.head(int(export_limit))
+            st.metric("Rows in Export", len(selective_export_df))
+            st.metric("Columns in Export", len(selective_export_df.columns))
+            st.dataframe(selective_export_df.head(20), width="stretch")
+            st.download_button(
+                "Download Selected Data",
+                selective_export_df.to_csv(index=False).encode("utf-8"),
+                "selected_dataset_export.csv", "text/csv",
+                key="download_selective_dataset_export"
+            )
+        else:
+            st.info("Select at least one column to export.")
+
     st.divider()
     st.success("Dataset analysis finished.")
 
