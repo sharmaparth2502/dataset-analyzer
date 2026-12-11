@@ -2246,6 +2246,52 @@ if uploaded_file is not None:
         else:
             st.info("Enter a search phrase to find matching records.")
 
+
+    # Replace Column Values
+    with st.expander("Replace Column Values"):
+        st.write("Replace an exact value in one column and download the updated dataset.")
+        replace_column = st.selectbox(
+            "Select a column", df.columns.tolist(), key="replace_value_column"
+        )
+        if pd.api.types.is_numeric_dtype(df[replace_column]):
+            replace_old = st.number_input(
+                "Value to replace", value=0.0, key="replace_numeric_old"
+            )
+            replace_new = st.number_input(
+                "Replacement value", value=0.0, key="replace_numeric_new"
+            )
+        else:
+            replace_old = st.text_input(
+                "Exact value to replace", key="replace_text_old"
+            )
+            replace_new = st.text_input(
+                "Replacement value", key="replace_text_new"
+            )
+        if st.button("Preview Value Replacement", key="preview_value_replacement"):
+            if pd.api.types.is_numeric_dtype(df[replace_column]):
+                replacement_mask = df[replace_column].eq(replace_old)
+            else:
+                replacement_mask = df[replace_column].astype("string").eq(
+                    str(replace_old)
+                ).fillna(False)
+            replacement_count = int(replacement_mask.sum())
+            replaced_df = df.copy()
+            if isinstance(replaced_df[replace_column].dtype, pd.CategoricalDtype):
+                replaced_df[replace_column] = replaced_df[replace_column].astype("object")
+            replaced_df.loc[replacement_mask, replace_column] = replace_new
+            st.session_state["value_replacement_df"] = replaced_df
+            st.session_state["value_replacement_count"] = replacement_count
+        if "value_replacement_df" in st.session_state:
+            replaced_df = st.session_state["value_replacement_df"]
+            st.metric("Values Replaced", st.session_state["value_replacement_count"])
+            st.dataframe(replaced_df.head(50), width="stretch")
+            st.download_button(
+                "Download Dataset with Replaced Values",
+                replaced_df.to_csv(index=False).encode("utf-8"),
+                "value_replaced_dataset.csv", "text/csv",
+                key="download_value_replaced_dataset"
+            )
+
     st.divider()
     st.success("Dataset analysis finished.")
 
