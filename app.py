@@ -2347,6 +2347,44 @@ if uploaded_file is not None:
         else:
             st.info("No numerical columns are available for scaling.")
 
+
+    # Multi-Column Grouping Analysis
+    with st.expander("Multi-Column Grouping Analysis"):
+        st.write("Group records using more than one category and calculate a numerical summary.")
+        if categorical_columns and numerical_columns:
+            grouping_columns = st.multiselect(
+                "Select grouping columns", categorical_columns,
+                key="multi_grouping_columns"
+            )
+            grouping_value = st.selectbox(
+                "Numerical column to summarize", numerical_columns,
+                key="multi_grouping_value"
+            )
+            grouping_aggregation = st.selectbox(
+                "Aggregation method", ["Sum", "Mean", "Median", "Minimum", "Maximum", "Count"],
+                key="multi_grouping_aggregation"
+            )
+            if grouping_columns:
+                aggregation_function = {
+                    "Sum": "sum", "Mean": "mean", "Median": "median",
+                    "Minimum": "min", "Maximum": "max", "Count": "count"
+                }[grouping_aggregation]
+                multi_group_result = (
+                    df.groupby(grouping_columns, dropna=False)[grouping_value]
+                    .agg(aggregation_function).reset_index()
+                )
+                st.dataframe(multi_group_result, width="stretch")
+                st.download_button(
+                    "Download Multi-Column Grouping",
+                    multi_group_result.to_csv(index=False).encode("utf-8"),
+                    "multi_column_grouping.csv", "text/csv",
+                    key="download_multi_column_grouping"
+                )
+            else:
+                st.info("Select at least one grouping column.")
+        else:
+            st.info("This analysis requires categorical and numerical columns.")
+
     st.divider()
     st.success("Dataset analysis finished.")
 
