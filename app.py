@@ -2186,6 +2186,33 @@ if uploaded_file is not None:
                 key="download_combined_cleaned"
             )
 
+
+    # Sort and Rank Records
+    with st.expander("Sort and Rank Records"):
+        st.write("Sort the dataset by a selected column and inspect the highest or lowest records.")
+        sort_column = st.selectbox(
+            "Column to sort by", df.columns, key="sort_rank_column"
+        )
+        sort_order = st.radio(
+            "Sort order", ["Ascending", "Descending"],
+            horizontal=True, key="sort_rank_order"
+        )
+        sort_limit = st.number_input(
+            "Maximum rows to display", min_value=1, max_value=len(df),
+            value=min(20, len(df)), step=1, key="sort_rank_limit"
+        )
+        sorted_df = df.sort_values(
+            by=sort_column,
+            ascending=(sort_order == "Ascending"),
+            na_position="last"
+        )
+        st.dataframe(sorted_df.head(int(sort_limit)), width="stretch")
+        st.download_button(
+            "Download Sorted Dataset",
+            sorted_df.to_csv(index=False).encode("utf-8"),
+            "sorted_dataset.csv", "text/csv", key="download_sorted_dataset"
+        )
+
     st.divider()
     st.success("Dataset analysis finished.")
 
