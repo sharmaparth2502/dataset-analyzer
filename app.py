@@ -2385,6 +2385,42 @@ if uploaded_file is not None:
         else:
             st.info("This analysis requires categorical and numerical columns.")
 
+
+    # Detailed Column Statistics Report
+    with st.expander("Detailed Column Statistics Report"):
+        statistics_rows = []
+        for column in df.columns:
+            series = df[column]
+            row = {
+                "Column": str(column),
+                "Data Type": str(series.dtype),
+                "Non-Missing": int(series.notna().sum()),
+                "Missing": int(series.isna().sum()),
+                "Unique": int(series.nunique(dropna=True))
+            }
+            if pd.api.types.is_numeric_dtype(series):
+                row.update({
+                    "Mean": series.mean(),
+                    "Median": series.median(),
+                    "Standard Deviation": series.std(),
+                    "Minimum": series.min(),
+                    "Maximum": series.max()
+                })
+            else:
+                modes = series.mode(dropna=True)
+                row["Most Frequent Value"] = (
+                    str(modes.iloc[0]) if not modes.empty else "N/A"
+                )
+            statistics_rows.append(row)
+        detailed_statistics = pd.DataFrame(statistics_rows)
+        st.dataframe(detailed_statistics, hide_index=True, width="stretch")
+        st.download_button(
+            "Download Detailed Statistics Report",
+            detailed_statistics.to_csv(index=False).encode("utf-8"),
+            "detailed_column_statistics.csv", "text/csv",
+            key="download_detailed_column_statistics"
+        )
+
     st.divider()
     st.success("Dataset analysis finished.")
 
