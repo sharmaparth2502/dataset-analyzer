@@ -2213,6 +2213,39 @@ if uploaded_file is not None:
             "sorted_dataset.csv", "text/csv", key="download_sorted_dataset"
         )
 
+
+    # Search Dataset Records
+    with st.expander("Search Dataset Records"):
+        st.write("Find rows containing a phrase in any selected column.")
+        search_columns = st.multiselect(
+            "Columns to search", df.columns.tolist(),
+            default=df.columns.tolist(), key="record_search_columns"
+        )
+        search_term = st.text_input(
+            "Search phrase", key="record_search_term"
+        )
+        if search_term.strip():
+            if search_columns:
+                search_mask = pd.Series(False, index=df.index)
+                for column in search_columns:
+                    matches = df[column].astype("string").str.contains(
+                        search_term.strip(), case=False, regex=False, na=False
+                    )
+                    search_mask = search_mask | matches
+                search_results = df[search_mask].copy()
+                st.metric("Matching Records", len(search_results))
+                st.dataframe(search_results, width="stretch")
+                st.download_button(
+                    "Download Search Results",
+                    search_results.to_csv(index=False).encode("utf-8"),
+                    "dataset_search_results.csv", "text/csv",
+                    key="download_dataset_search_results"
+                )
+            else:
+                st.info("Select at least one column to search.")
+        else:
+            st.info("Enter a search phrase to find matching records.")
+
     st.divider()
     st.success("Dataset analysis finished.")
 
