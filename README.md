@@ -1,83 +1,87 @@
 # Dataset Analyzer
 
-A Python-based data analysis and cleaning web application built using **Streamlit, Pandas, and Matplotlib**. Dataset Analyzer allows users to upload CSV files, explore datasets, perform statistical analysis, visualize data, clean records, and download processed datasets — all through an interactive interface.
+A Python-based data analysis and cleaning application built using **Streamlit, Pandas, and Matplotlib**. Dataset Analyzer allows users to upload CSV files, explore their data, perform analysis, clean datasets, generate visualizations, and export processed results through a simple interactive interface.
 
 ## Features
 
-### 1. Dataset Upload & Overview
+### 1. Dataset Overview
 - Upload CSV datasets.
-- Automatic encoding fallback for CSV files.
-- Dataset preview.
-- Overview of rows, columns, duplicate records, and missing values.
-- Detailed column information.
-- Statistical summary of numerical data.
+- View dataset dimensions (rows and columns).
+- Explore column information and data types.
+- Preview dataset records.
+- Analyze missing values and data quality.
 
-### 2. Data Quality Analysis
-- Missing values analysis.
-- Duplicate records detection.
-- Unique values analysis.
-- Column profiling reports.
-- Missing data pattern reports.
-- Dataset Quality Scorecard.
-- Data validation checks with numerical minimum and maximum limits.
-
-### 3. Data Cleaning
-- Remove duplicate records.
-- Handle missing values using:
-  - Drop missing values.
-  - Mean.
-  - Median.
-  - Mode.
-- Remove unwanted columns.
-- Convert column data types:
-  - Text.
-  - Integer.
-  - Float.
-  - Date.
-  - Category.
-- Rename columns manually.
-- Standardize column names.
-- Detect and remove outliers.
-- Cap outliers using the IQR method.
-- Normalize text data by trimming whitespace, removing repeated spaces, changing text case, and handling empty strings.
-
-### 4. Data Analysis
-- Numerical data analysis.
-- Categorical data analysis.
+### 2. Data Analysis
+- Numerical column analysis.
+- Categorical column analysis.
+- Unique value analysis.
+- Duplicate record detection.
 - Frequency distribution analysis.
+- Detailed column statistics.
+- Column profiling.
+- Dataset quality scorecard.
+- Missing data pattern report.
 - Text column analysis.
-- Grouped data summaries.
-- Date and time analysis.
-- Calculated column creation using arithmetic operations.
-- Advanced multi-condition filtering using AND/OR conditions.
-- Random sampling.
-- Dataset comparison.
+- Correlation pair ranking.
 
-### 5. Data Visualization
-- Histograms.
-- Categorical charts.
+### 3. Data Visualization
+- Numerical data histograms.
+- Categorical data visualizations.
+- Correlation heatmaps.
 - Box plots.
 - Scatter plots.
-- Correlation matrix.
-- Correlation heatmaps.
 - Pairwise numerical comparisons.
-- Advanced categorical visualizations.
-- Customizable charts.
+- Direct numerical comparisons.
 
-### 6. Data Export
+### 4. Data Filtering and Exploration
+- Filter datasets using selected columns.
+- Apply multiple filtering conditions.
+- Search records using selected columns.
+- Sort and rank dataset records.
+- Explore individual column values.
+- Generate grouped data summaries.
+- Perform multi-column grouping analysis.
+- Generate pivot tables.
+- Create random dataset samples.
+
+### 5. Data Cleaning and Transformation
+- Remove duplicate records.
+- Handle missing values.
+- Remove unwanted columns.
+- Convert column data types.
+- Replace selected column values.
+- Normalize text data.
+- Perform numerical data scaling.
+- Apply numerical binning.
+- Extract date-based features.
+- Create calculated columns.
+- Apply one-hot encoding to categorical columns.
+
+### 6. Advanced Dataset Operations
+- Compare two datasets.
+- Perform data validation checks.
+- Detect and handle outliers.
+- Filter rows based on data completeness.
+- Check duplicates using selected columns.
+- Split datasets into training and testing sets.
+- Generate detailed column statistics reports.
+
+### 7. Dataset Export
 - Download filtered datasets.
-- Download cleaned datasets.
-- Export processed datasets as CSV files.
-- Download data quality reports.
+- Export cleaned datasets.
+- Download sorted and searched records.
+- Export grouped summaries and pivot tables.
+- Export selected columns.
+- Download processed datasets in CSV format.
 
-## Tech Stack
+## Technologies Used
 
-- **Python** – Core programming language.
-- **Streamlit** – Interactive web application.
-- **Pandas** – Data manipulation and analysis.
-- **Matplotlib** – Data visualization.
+- **Python** – Core programming language
+- **Streamlit** – Interactive web application framework
+- **Pandas** – Data manipulation and analysis
+- **Matplotlib** – Data visualization
 
-## Installation & Setup
+## Installation and Setup
 
 ### 1. Clone the Repository
 
@@ -99,10 +103,10 @@ python -m venv venv
 
 ### 4. Activate the Virtual Environment
 
-For Windows:
+For Windows PowerShell:
 
-```bash
-venv\Scripts\activate
+```powershell
+.\venv\Scripts\Activate.ps1
 ```
 
 ### 5. Install Dependencies
@@ -117,11 +121,7 @@ pip install -r requirements.txt
 streamlit run app.py
 ```
 
-The application will open in your browser, usually at:
-
-```text
-http://localhost:8501
-```
+The application will open in your default browser.
 
 ## Project Structure
 
@@ -130,34 +130,34 @@ dataset-analyzer/
 │
 ├── app.py
 ├── requirements.txt
-└── README.md
+├── README.md
+└── venv/
 ```
 
 ## How to Use
 
-1. Start the application.
+1. Run the application using Streamlit.
 2. Upload a CSV dataset.
-3. Explore the dataset overview and preview.
-4. Analyze missing values, duplicates, numerical and categorical data.
-5. Visualize patterns using different charts.
-6. Apply filters and cleaning operations.
-7. Create calculated columns and perform additional analysis.
-8. Download the processed dataset.
+3. Explore the dataset overview and available analysis tools.
+4. Perform data analysis and generate visualizations.
+5. Clean, filter, and transform the dataset.
+6. Download the processed dataset or analysis results.
 
 ## Future Improvements
 
 - Support for additional file formats such as Excel.
 - More advanced statistical analysis.
-- Additional visualization options.
-- Improved data reporting and export capabilities.
-- Enhanced user interface and experience.
+- Improved visualization options.
+- Interactive dashboards.
+- Additional data preprocessing capabilities.
+- Improved application performance for larger datasets.
 
 ## Author
 
 **Parth Sharma**
 
-GitHub: [@sharmaparth2502](https://github.com/sharmaparth2502)
+GitHub: [sharmaparth2502](https://github.com/sharmaparth2502)
 
----
+## License
 
-*Dataset Analyzer is a hands-on project focused on making data analysis, visualization, and cleaning easier through a simple and interactive web application.*
+This project is developed for educational and portfolio purposes.
