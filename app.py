@@ -2450,6 +2450,27 @@ if uploaded_file is not None:
         else:
             st.info("Select at least one column to export.")
 
+
+    # Row Completeness Filter
+    with st.expander("Row Completeness Filter"):
+        st.write("Keep rows that meet a minimum percentage of non-missing cells.")
+        completeness_threshold = st.slider(
+            "Minimum row completeness (%)", min_value=0, max_value=100,
+            value=80, step=5, key="row_completeness_threshold"
+        )
+        row_completeness = df.notna().mean(axis=1) * 100
+        complete_rows_df = df[row_completeness >= completeness_threshold].copy()
+        metric1, metric2 = st.columns(2)
+        metric1.metric("Rows Retained", len(complete_rows_df))
+        metric2.metric("Rows Excluded", len(df) - len(complete_rows_df))
+        st.dataframe(complete_rows_df.head(50), width="stretch")
+        st.download_button(
+            "Download Rows Meeting Completeness Threshold",
+            complete_rows_df.to_csv(index=False).encode("utf-8"),
+            "row_completeness_filtered.csv", "text/csv",
+            key="download_row_completeness_filtered"
+        )
+
     st.divider()
     st.success("Dataset analysis finished.")
 
