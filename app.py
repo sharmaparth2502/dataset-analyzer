@@ -2619,6 +2619,54 @@ if uploaded_file is not None:
             st.info("No numerical columns are available for percentile ranking.")
 
 
+
+    # Text Feature Extraction
+    with st.expander("Text Feature Extraction"):
+        st.write("Create character-count and word-count features from selected text columns.")
+        feature_text_columns = df.select_dtypes(
+            include=["object", "string", "category"]
+        ).columns.tolist()
+        if feature_text_columns:
+            selected_text_features = st.multiselect(
+                "Select text columns",
+                feature_text_columns, key="text_feature_columns"
+            )
+            if selected_text_features:
+                proposed_names = []
+                for column in selected_text_features:
+                    proposed_names.extend([
+                        f"{column}_character_count",
+                        f"{column}_word_count"
+                    ])
+                conflicts = [name for name in proposed_names if name in df.columns]
+                if conflicts:
+                    st.warning(
+                        "These generated column names already exist: "
+                        + ", ".join(conflicts)
+                    )
+                else:
+                    text_features_df = df.copy()
+                    for column in selected_text_features:
+                        text_series = text_features_df[column].astype("string")
+                        text_features_df[f"{column}_character_count"] = (
+                            text_series.str.len().astype("Int64")
+                        )
+                        text_features_df[f"{column}_word_count"] = (
+                            text_series.str.split().str.len().astype("Int64")
+                        )
+                    st.dataframe(text_features_df.head(50), width="stretch")
+                    st.download_button(
+                        "Download Dataset with Text Features",
+                        text_features_df.to_csv(index=False).encode("utf-8"),
+                        "dataset_with_text_features.csv", "text/csv",
+                        key="download_text_feature_dataset"
+                    )
+            else:
+                st.info("Select at least one text column.")
+        else:
+            st.info("No text or categorical columns are available.")
+
+
     st.divider()
     st.success("Dataset analysis finished.")
 
