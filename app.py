@@ -2471,6 +2471,39 @@ if uploaded_file is not None:
             key="download_row_completeness_filtered"
         )
 
+
+    # Multi-Column Sorting
+    with st.expander("Multi-Column Sorting"):
+        st.write("Sort records using multiple columns, with an independent sort direction for each column.")
+        multi_sort_columns = st.multiselect(
+            "Select sorting columns", df.columns.tolist(),
+            key="multi_sort_columns"
+        )
+        if multi_sort_columns:
+            sort_directions = []
+            for sort_index, sort_name in enumerate(multi_sort_columns):
+                direction = st.selectbox(
+                    f"Sort direction for {sort_name}",
+                    ["Ascending", "Descending"],
+                    key=f"multi_sort_direction_{sort_index}"
+                )
+                sort_directions.append(direction == "Ascending")
+            multi_sorted_df = df.sort_values(
+                by=multi_sort_columns,
+                ascending=sort_directions,
+                na_position="last"
+            )
+            st.dataframe(multi_sorted_df.head(100), width="stretch")
+            st.download_button(
+                "Download Multi-Column Sorted Dataset",
+                multi_sorted_df.to_csv(index=False).encode("utf-8"),
+                "multi_column_sorted_dataset.csv", "text/csv",
+                key="download_multi_column_sorted_dataset"
+            )
+        else:
+            st.info("Select at least one column to sort.")
+
+
     st.divider()
     st.success("Dataset analysis finished.")
 
