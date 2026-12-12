@@ -1,156 +1,149 @@
 # Dataset Analyzer
 
-A Python-based data analysis and cleaning application built using **Streamlit, Pandas, and Matplotlib**. Dataset Analyzer allows users to upload CSV files, explore their data, perform analysis, clean datasets, generate visualizations, and export processed results through a simple interactive interface.
+Dataset Analyzer is an interactive CSV analysis and data preparation application built with **Python, Streamlit, Pandas, and Matplotlib**. It helps users inspect datasets, understand data quality, visualize patterns, filter and transform records, and export processed results.
 
 ## Features
 
-### 1. Dataset Overview
-- Upload CSV datasets.
-- View dataset dimensions (rows and columns).
-- Explore column information and data types.
-- Preview dataset records.
-- Analyze missing values and data quality.
+### 1. Dataset Overview and Data Quality
+- Upload and preview CSV datasets.
+- View row count, column count, missing values, and duplicate rows.
+- Inspect column data types, filled values, missing values, and unique values.
+- View descriptive statistical summaries.
+- Generate column profiling and completeness reports.
+- Review missing-data patterns and a dataset quality scorecard.
 
 ### 2. Data Analysis
-- Numerical column analysis.
-- Categorical column analysis.
-- Unique value analysis.
-- Duplicate record detection.
-- Frequency distribution analysis.
-- Detailed column statistics.
-- Column profiling.
-- Dataset quality scorecard.
-- Missing data pattern report.
-- Text column analysis.
-- Correlation pair ranking.
+- Analyze numerical and categorical columns.
+- Explore unique values and frequency distributions.
+- Generate detailed column statistics.
+- Analyze text columns, including blank values, text lengths, and common values.
+- Compare numerical columns and rank correlation pairs.
+- Analyze date and time columns.
+- Compare the structure and quality summaries of two CSV datasets.
 
 ### 3. Data Visualization
-- Numerical data histograms.
-- Categorical data visualizations.
-- Correlation heatmaps.
-- Box plots.
-- Scatter plots.
+- Numerical histograms.
+- Categorical bar charts, horizontal bar charts, and pie charts.
+- Box plots and scatter plots.
 - Pairwise numerical comparisons.
-- Direct numerical comparisons.
+- Correlation matrices and heatmaps.
+- Column completeness and missing-value charts.
+- Custom chart titles, dimensions, and grid settings.
 
-### 4. Data Filtering and Exploration
-- Filter datasets using selected columns.
-- Apply multiple filtering conditions.
-- Search records using selected columns.
-- Sort and rank dataset records.
-- Explore individual column values.
-- Generate grouped data summaries.
-- Perform multi-column grouping analysis.
-- Generate pivot tables.
-- Create random dataset samples.
+### 4. Filtering, Searching, and Sorting
+- Filter numerical and categorical columns.
+- Apply multiple conditions using AND/OR logic.
+- Search selected columns for text.
+- Sort records by one column or multiple columns.
+- Filter records by a selected date range.
+- Filter rows using a minimum completeness threshold.
+- Explore and export matching records.
 
 ### 5. Data Cleaning and Transformation
-- Remove duplicate records.
+- Remove duplicate rows.
+- Check duplicates using selected columns.
 - Handle missing values.
 - Remove unwanted columns.
-- Convert column data types.
-- Replace selected column values.
+- Change column data types.
+- Rename columns manually or standardize column names.
+- Replace exact column values.
 - Normalize text data.
-- Perform numerical data scaling.
-- Apply numerical binning.
+- Detect, remove, and cap numerical outliers.
+- Scale numerical data using Min-Max or Z-score methods.
+- Create calculated numerical columns.
+- Create missingness indicator columns.
+- Extract character-count and word-count features from text.
+- Add percentile-rank columns for numerical values.
 - Extract date-based features.
-- Create calculated columns.
-- Apply one-hot encoding to categorical columns.
+- Apply numerical binning.
+- Encode categorical columns using one-hot encoding.
 
-### 6. Advanced Dataset Operations
-- Compare two datasets.
-- Perform data validation checks.
-- Detect and handle outliers.
-- Filter rows based on data completeness.
-- Check duplicates using selected columns.
+### 6. Dataset Exploration and Sampling
+- Generate random samples or select the first or last rows.
+- Create stratified samples that preserve category representation.
+- Build grouped summaries and multi-column grouping reports.
+- Create pivot tables.
 - Split datasets into training and testing sets.
-- Generate detailed column statistics reports.
+- Sort and rank records.
+- Generate selective exports containing chosen columns and rows.
 
-### 7. Dataset Export
-- Download filtered datasets.
-- Export cleaned datasets.
-- Download sorted and searched records.
-- Export grouped summaries and pivot tables.
-- Export selected columns.
-- Download processed datasets in CSV format.
+### 7. Export Options
+Download processed data and reports as CSV files, including:
+- Filtered, searched, sorted, and sampled datasets.
+- Cleaned and transformed datasets.
+- Grouped summaries and pivot tables.
+- Column profiling and statistical reports.
+- Missing-data and data-quality reports.
+- Date analysis and validation results.
 
-## Technologies Used
-
-- **Python** – Core programming language
-- **Streamlit** – Interactive web application framework
+## Technology Stack
+- **Python** – Application logic
+- **Streamlit** – Interactive web interface
 - **Pandas** – Data manipulation and analysis
 - **Matplotlib** – Data visualization
-
-## Installation and Setup
-
-### 1. Clone the Repository
-
-```bash
-git clone https://github.com/sharmaparth2502/dataset-analyzer.git
-```
-
-### 2. Navigate to the Project Directory
-
-```bash
-cd dataset-analyzer
-```
-
-### 3. Create a Virtual Environment
-
-```bash
-python -m venv venv
-```
-
-### 4. Activate the Virtual Environment
-
-For Windows PowerShell:
-
-```powershell
-.\venv\Scripts\Activate.ps1
-```
-
-### 5. Install Dependencies
-
-```bash
-pip install -r requirements.txt
-```
-
-### 6. Run the Application
-
-```bash
-streamlit run app.py
-```
-
-The application will open in your default browser.
 
 ## Project Structure
 
 ```text
 dataset-analyzer/
-│
 ├── app.py
 ├── requirements.txt
 ├── README.md
-└── venv/
+└── venv/                 # Local virtual environment (not required in Git)
 ```
 
-## How to Use
+## Installation and Setup
 
-1. Run the application using Streamlit.
-2. Upload a CSV dataset.
-3. Explore the dataset overview and available analysis tools.
-4. Perform data analysis and generate visualizations.
-5. Clean, filter, and transform the dataset.
-6. Download the processed dataset or analysis results.
+### 1. Clone the repository
+
+```bash
+git clone https://github.com/sharmaparth2502/dataset-analyzer.git
+cd dataset-analyzer
+```
+
+### 2. Create a virtual environment
+
+```bash
+python -m venv venv
+```
+
+### 3. Activate the virtual environment
+
+Windows PowerShell:
+
+```powershell
+.\venv\Scripts\Activate.ps1
+```
+
+### 4. Install dependencies
+
+```bash
+pip install -r requirements.txt
+```
+
+### 5. Run the application
+
+```bash
+streamlit run app.py
+```
+
+Streamlit will provide a local URL in the terminal. Open that URL in your browser to use the application.
+
+## How to Use
+1. Start the application.
+2. Upload a CSV file.
+3. Review the dataset overview and data-quality information.
+4. Open the analysis and visualization sections you need.
+5. Use filtering, cleaning, sampling, and transformation tools.
+6. Preview the resulting data.
+7. Download the processed dataset or generated report.
 
 ## Future Improvements
-
-- Support for additional file formats such as Excel.
+- Support for additional input and export formats.
 - More advanced statistical analysis.
-- Improved visualization options.
-- Interactive dashboards.
-- Additional data preprocessing capabilities.
-- Improved application performance for larger datasets.
+- Additional interactive visualization options.
+- Performance improvements for large datasets.
+- Expanded automated data validation and preprocessing.
 
 ## Author
 
