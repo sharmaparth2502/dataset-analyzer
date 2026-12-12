@@ -2551,6 +2551,38 @@ if uploaded_file is not None:
             st.info("Stratified sampling requires at least one categorical column.")
 
 
+
+    # Missingness Indicator Columns
+    with st.expander("Missingness Indicator Columns"):
+        st.write("Create additional True/False columns showing whether selected fields are missing.")
+        indicator_columns = st.multiselect(
+            "Select columns to check for missing values",
+            df.columns.tolist(), key="missing_indicator_columns"
+        )
+        if indicator_columns:
+            indicator_names = [f"{column}_is_missing" for column in indicator_columns]
+            name_conflicts = [name for name in indicator_names if name in df.columns]
+            if name_conflicts:
+                st.warning(
+                    "These indicator column names already exist: "
+                    + ", ".join(name_conflicts)
+                )
+            else:
+                indicator_df = df.copy()
+                for column, indicator_name in zip(indicator_columns, indicator_names):
+                    indicator_df[indicator_name] = indicator_df[column].isna()
+                st.metric("Indicator Columns Created", len(indicator_names))
+                st.dataframe(indicator_df.head(50), width="stretch")
+                st.download_button(
+                    "Download Dataset with Missingness Indicators",
+                    indicator_df.to_csv(index=False).encode("utf-8"),
+                    "dataset_with_missing_indicators.csv", "text/csv",
+                    key="download_missingness_indicators"
+                )
+        else:
+            st.info("Select at least one column to create missingness indicators.")
+
+
     st.divider()
     st.success("Dataset analysis finished.")
 
