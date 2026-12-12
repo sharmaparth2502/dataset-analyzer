@@ -2667,6 +2667,68 @@ if uploaded_file is not None:
             st.info("No text or categorical columns are available.")
 
 
+
+    # Date Range Filtering
+    with st.expander("Date Range Filtering"):
+        st.write("Filter records between two dates using a selected date-like column.")
+        possible_date_columns = [
+            column for column in df.columns
+            if (
+                pd.api.types.is_datetime64_any_dtype(df[column])
+                or "date" in str(column).lower()
+                or "time" in str(column).lower()
+            )
+        ]
+        if possible_date_columns:
+            range_date_column = st.selectbox(
+                "Select date column",
+                possible_date_columns, key="date_range_filter_column"
+            )
+            parsed_range_dates = pd.to_datetime(
+                df[range_date_column], errors="coerce"
+            )
+            valid_range_dates = parsed_range_dates.dropna()
+            if not valid_range_dates.empty:
+                earliest_date = valid_range_dates.min().date()
+                latest_date = valid_range_dates.max().date()
+                selected_date_range = st.date_input(
+                    "Choose date range",
+                    value=(earliest_date, latest_date),
+                    min_value=earliest_date,
+                    max_value=latest_date,
+                    key="date_range_filter_value"
+                )
+                include_invalid_dates = st.checkbox(
+                    "Include rows with missing or invalid dates",
+                    value=False, key="include_invalid_date_rows"
+                )
+                if isinstance(selected_date_range, (tuple, list)) and len(selected_date_range) == 2:
+                    start_date, end_date = selected_date_range
+                    date_mask = (
+                        parsed_range_dates.dt.date.ge(start_date)
+                        & parsed_range_dates.dt.date.le(end_date)
+                    )
+                    if include_invalid_dates:
+                        date_mask = date_mask | parsed_range_dates.isna()
+                    date_filtered_df = df[date_mask.fillna(False)].copy()
+                    result1, result2 = st.columns(2)
+                    result1.metric("Rows Retained", len(date_filtered_df))
+                    result2.metric("Rows Excluded", len(df) - len(date_filtered_df))
+                    st.dataframe(date_filtered_df, width="stretch")
+                    st.download_button(
+                        "Download Date-Filtered Dataset",
+                        date_filtered_df.to_csv(index=False).encode("utf-8"),
+                        "date_filtered_dataset.csv", "text/csv",
+                        key="download_date_filtered_dataset"
+                    )
+                else:
+                    st.info("Choose both a start date and an end date.")
+            else:
+                st.warning("The selected column does not contain any valid dates.")
+        else:
+            st.info("No likely date columns were detected. Use a column name containing 'date' or 'time'.")
+
+
     st.divider()
     st.success("Dataset analysis finished.")
 
