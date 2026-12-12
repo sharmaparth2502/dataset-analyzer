@@ -2504,6 +2504,53 @@ if uploaded_file is not None:
             st.info("Select at least one column to sort.")
 
 
+
+    # Stratified Sampling
+    with st.expander("Stratified Sampling"):
+        st.write("Create a sample that preserves the representation of each category in a selected column.")
+        if categorical_columns:
+            stratify_column = st.selectbox(
+                "Column to preserve category proportions",
+                categorical_columns,
+                key="stratified_sample_column"
+            )
+            stratify_fraction = st.slider(
+                "Sample fraction per category",
+                min_value=0.1, max_value=1.0, value=0.5, step=0.1,
+                key="stratified_sample_fraction"
+            )
+            stratify_seed = st.number_input(
+                "Random seed", min_value=0, max_value=1000000,
+                value=42, step=1, key="stratified_sample_seed"
+            )
+            stratified_parts = []
+            for _, category_group in df.groupby(
+                stratify_column, dropna=False, sort=False
+            ):
+                take_count = max(1, int(round(len(category_group) * stratify_fraction)))
+                take_count = min(take_count, len(category_group))
+                stratified_parts.append(
+                    category_group.sample(
+                        n=take_count, random_state=int(stratify_seed)
+                    )
+                )
+            stratified_df = (
+                pd.concat(stratified_parts)
+                .sort_index()
+                if stratified_parts else df.iloc[0:0].copy()
+            )
+            st.metric("Rows in Stratified Sample", len(stratified_df))
+            st.dataframe(stratified_df, width="stretch")
+            st.download_button(
+                "Download Stratified Sample",
+                stratified_df.to_csv(index=False).encode("utf-8"),
+                "stratified_sample.csv", "text/csv",
+                key="download_stratified_sample"
+            )
+        else:
+            st.info("Stratified sampling requires at least one categorical column.")
+
+
     st.divider()
     st.success("Dataset analysis finished.")
 
