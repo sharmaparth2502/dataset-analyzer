@@ -2583,6 +2583,42 @@ if uploaded_file is not None:
             st.info("Select at least one column to create missingness indicators.")
 
 
+
+    # Percentile Ranking
+    with st.expander("Numerical Percentile Ranking"):
+        st.write("Add percentile-rank columns to compare the relative position of numerical values.")
+        if numerical_columns:
+            percentile_columns = st.multiselect(
+                "Select numerical columns to rank",
+                numerical_columns, key="percentile_rank_columns"
+            )
+            if percentile_columns:
+                percentile_df = df.copy()
+                rank_names = [f"{column}_percentile_rank" for column in percentile_columns]
+                conflicts = [name for name in rank_names if name in df.columns]
+                if conflicts:
+                    st.warning(
+                        "These rank column names already exist: "
+                        + ", ".join(conflicts)
+                    )
+                else:
+                    for column, rank_name in zip(percentile_columns, rank_names):
+                        percentile_df[rank_name] = (
+                            percentile_df[column].rank(pct=True, method="average") * 100
+                        ).round(2)
+                    st.dataframe(percentile_df.head(50), width="stretch")
+                    st.download_button(
+                        "Download Dataset with Percentile Ranks",
+                        percentile_df.to_csv(index=False).encode("utf-8"),
+                        "dataset_with_percentile_ranks.csv", "text/csv",
+                        key="download_percentile_rank_dataset"
+                    )
+            else:
+                st.info("Select at least one numerical column.")
+        else:
+            st.info("No numerical columns are available for percentile ranking.")
+
+
     st.divider()
     st.success("Dataset analysis finished.")
 
