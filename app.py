@@ -2734,3 +2734,63 @@ if uploaded_file is not None:
 
 else:
     st.info("Upload a CSV file to get started.")
+
+# Categorical Cross-Tabulation Analysis
+with st.expander("Categorical Cross-Tabulation Analysis"):
+    st.write("Compare the frequency distribution of two categorical columns.")
+    cross_tab_columns = df.select_dtypes(
+        include=["object", "category", "string", "bool"]
+    ).columns.tolist()
+
+    if len(cross_tab_columns) >= 2:
+        cross_col1, cross_col2 = st.columns(2)
+        with cross_col1:
+            cross_row_column = st.selectbox(
+                "Rows", cross_tab_columns, key="crosstab_row_column"
+            )
+        available_cross_columns = [
+            column for column in cross_tab_columns
+            if column != cross_row_column
+        ]
+        with cross_col2:
+            cross_col_column = st.selectbox(
+                "Columns", available_cross_columns,
+                key="crosstab_column_column"
+            )
+
+        cross_tab_mode = st.selectbox(
+            "Display values as",
+            ["Counts", "Row percentages", "Column percentages"],
+            key="crosstab_display_mode"
+        )
+        cross_tab = pd.crosstab(
+            df[cross_row_column],
+            df[cross_col_column],
+            dropna=False
+        )
+
+        if cross_tab_mode == "Row percentages":
+            cross_tab_display = (
+                cross_tab.div(cross_tab.sum(axis=1).replace(0, float("nan")), axis=0)
+                .mul(100).round(2)
+            )
+        elif cross_tab_mode == "Column percentages":
+            cross_tab_display = (
+                cross_tab.div(cross_tab.sum(axis=0).replace(0, float("nan")), axis=1)
+                .mul(100).round(2)
+            )
+        else:
+            cross_tab_display = cross_tab
+
+        st.subheader("Cross-Tabulation Result")
+        st.dataframe(cross_tab_display, width="stretch")
+        st.download_button(
+            "Download Cross-Tabulation",
+            cross_tab_display.to_csv().encode("utf-8"),
+            "categorical_crosstab.csv",
+            "text/csv",
+            key="download_categorical_crosstab"
+        )
+    else:
+        st.info("At least two categorical columns are required.")
+
