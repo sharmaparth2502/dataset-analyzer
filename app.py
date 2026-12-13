@@ -2944,3 +2944,99 @@ with st.expander("IQR-Based Outlier Indicator Columns"):
     else:
         st.info("No numerical columns are available for outlier indicators.")
 
+# Date Difference Feature Generator
+with st.expander("Date Difference Feature Generator"):
+    st.write(
+        "Create a numerical feature showing the time difference between "
+        "two date-like columns. Invalid or missing dates remain missing."
+    )
+    date_feature_candidates = [
+        column for column in df.columns
+        if (
+            pd.api.types.is_datetime64_any_dtype(df[column])
+            or "date" in str(column).lower()
+            or "time" in str(column).lower()
+        )
+    ]
+    if len(date_feature_candidates) >= 2:
+        date_start_column = st.selectbox(
+            "Earlier / start date column",
+            date_feature_candidates,
+            key="date_difference_start_column"
+        )
+        end_date_options = [
+            column for column in date_feature_candidates
+            if column != date_start_column
+        ]
+        date_end_column = st.selectbox(
+            "Later / end date column",
+            end_date_options,
+            key="date_difference_end_column"
+        )
+        date_difference_unit = st.selectbox(
+            "Difference unit",
+            ["Days", "Hours", "Minutes", "Seconds"],
+            key="date_difference_unit"
+        )
+        date_difference_name = st.text_input(
+            "New feature column name",
+            value="date_difference_days" if date_difference_unit == "Days"
+            else f"date_difference_{date_difference_unit.lower()}",
+            key="date_difference_feature_name"
+        )
+        if st.button(
+            "Create Date Difference Feature",
+            key="create_date_difference_feature"
+        ):
+            clean_difference_name = date_difference_name.strip()
+            if not clean_difference_name:
+                st.error("Please enter a name for the new feature.")
+            elif clean_difference_name in df.columns:
+                st.error("A column with this name already exists.")
+            else:
+                parsed_start = pd.to_datetime(
+                    df[date_start_column], errors="coerce"
+                )
+                parsed_end = pd.to_datetime(
+                    df[date_end_column], errors="coerce"
+                )
+                difference = parsed_end - parsed_start
+                seconds_per_unit = {
+                    "Days": 86400,
+                    "Hours": 3600,
+                    "Minutes": 60,
+                    "Seconds": 1
+                }
+                difference_values = (
+                    difference.dt.total_seconds()
+                    / seconds_per_unit[date_difference_unit]
+                )
+                date_difference_df = df.copy()
+                date_difference_df[clean_difference_name] = difference_values
+                st.session_state["date_difference_feature_result"] = (
+                    date_difference_df
+                )
+                st.session_state["date_difference_feature_name"] = (
+                    clean_difference_name
+                )
+                st.success("Date difference feature created.")
+        if "date_difference_feature_result" in st.session_state:
+            date_difference_df = st.session_state[
+                "date_difference_feature_result"
+            ]
+            st.dataframe(date_difference_df.head(50), width="stretch")
+            st.download_button(
+                "Download Dataset with Date Difference",
+                date_difference_df.to_csv(index=False).encode("utf-8"),
+                "dataset_with_date_difference.csv",
+                "text/csv",
+                key="download_date_difference_dataset"
+            )
+    elif len(date_feature_candidates) == 1:
+        st.info("At least two date-like columns are required.")
+    else:
+        st.info(
+            "No date-like columns were detected. Use column names containing "
+            "'date' or 'time', or convert columns to datetime first."
+        )
+
