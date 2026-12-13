@@ -1,98 +1,55 @@
 # Dataset Analyzer
 
-Dataset Analyzer is an interactive CSV analysis and data preparation application built with **Python, Streamlit, Pandas, and Matplotlib**. It helps users inspect datasets, understand data quality, visualize patterns, filter and transform records, and export processed results.
+A Streamlit-based CSV analysis application that helps users inspect, visualize, compare, filter, transform, and clean tabular datasets through an interactive interface.
 
 ## Features
 
-### 1. Dataset Overview and Data Quality
-- Upload and preview CSV datasets.
-- View row count, column count, missing values, and duplicate rows.
-- Inspect column data types, filled values, missing values, and unique values.
-- View descriptive statistical summaries.
-- Generate column profiling and completeness reports.
-- Review missing-data patterns and a dataset quality scorecard.
+### Dataset overview and quality
+- CSV upload with fallback support for Latin-1 encoded files.
+- Dataset preview, row and column counts, missing-value count, and duplicate-row count.
+- Column data types, filled values, missing values, unique values, and statistical summaries.
+- Column profiling report with completeness percentages and individual column details.
+- Dataset quality scorecard and missing-data pattern report.
+- Data validation checks for numerical ranges.
 
-### 2. Data Analysis
-- Analyze numerical and categorical columns.
-- Explore unique values and frequency distributions.
-- Generate detailed column statistics.
-- Analyze text columns, including blank values, text lengths, and common values.
-- Compare numerical columns and rank correlation pairs.
-- Analyze date and time columns.
-- Compare the structure and quality summaries of two CSV datasets.
+### Analysis and visualization
+- Numerical histograms, categorical charts, box plots, and scatter plots.
+- Pairwise numerical comparison and correlation analysis with a heatmap.
+- Outlier detection, outlier removal, and IQR-based outlier capping.
+- Frequency distribution analysis for categorical and numerical columns.
+- Text-column analysis and detailed column statistics.
+- Grouped summaries, multi-column grouping, and pivot-table analysis.
+- Categorical cross-tabulation with counts, row percentages, or column percentages.
+- Rolling numerical statistics (mean, sum, minimum, maximum, and standard deviation).
+- Correlation pair ranking and numerical percentile ranking.
 
-### 3. Data Visualization
-- Numerical histograms.
-- Categorical bar charts, horizontal bar charts, and pie charts.
-- Box plots and scatter plots.
-- Pairwise numerical comparisons.
-- Correlation matrices and heatmaps.
-- Column completeness and missing-value charts.
-- Custom chart titles, dimensions, and grid settings.
+### Filtering, sampling, and comparison
+- Standard column-based filters and advanced multi-condition filters using AND/OR logic.
+- Date-range filtering and date/time analysis.
+- Random, first-row, and last-row sampling.
+- Stratified sampling by categorical groups.
+- Multi-column sorting and record search.
+- Row completeness filtering.
+- Dataset comparison using a second CSV upload.
 
-### 4. Filtering, Searching, and Sorting
-- Filter numerical and categorical columns.
-- Apply multiple conditions using AND/OR logic.
-- Search selected columns for text.
-- Sort records by one column or multiple columns.
-- Filter records by a selected date range.
-- Filter rows using a minimum completeness threshold.
-- Explore and export matching records.
-
-### 5. Data Cleaning and Transformation
-- Remove duplicate rows.
-- Check duplicates using selected columns.
-- Handle missing values.
-- Remove unwanted columns.
-- Change column data types.
+### Data cleaning and transformation
+- Remove duplicate rows and check duplicates across selected columns.
+- Handle missing values and remove unwanted columns.
+- Convert column data types and clean an entire dataset in one workflow.
 - Rename columns manually or standardize column names.
-- Replace exact column values.
-- Normalize text data.
-- Detect, remove, and cap numerical outliers.
-- Scale numerical data using Min-Max or Z-score methods.
-- Create calculated numerical columns.
-- Create missingness indicator columns.
-- Extract character-count and word-count features from text.
-- Add percentile-rank columns for numerical values.
-- Extract date-based features.
-- Apply numerical binning.
-- Encode categorical columns using one-hot encoding.
+- Replace selected column values and normalize text.
+- Numerical data scaling and numerical binning.
+- Create calculated columns and extract date features.
+- Create missingness indicator columns and IQR-based outlier indicator columns.
+- Extract character-count and word-count text features.
+- Generate date-difference features between two date-like columns.
+- One-hot encode categorical columns.
+- Select columns and export a customized dataset.
 
-### 6. Dataset Exploration and Sampling
-- Generate random samples or select the first or last rows.
-- Create stratified samples that preserve category representation.
-- Build grouped summaries and multi-column grouping reports.
-- Create pivot tables.
-- Split datasets into training and testing sets.
-- Sort and rank records.
-- Generate selective exports containing chosen columns and rows.
+### Downloads
+Most analysis and transformation sections provide CSV downloads of their generated tables or updated datasets.
 
-### 7. Export Options
-Download processed data and reports as CSV files, including:
-- Filtered, searched, sorted, and sampled datasets.
-- Cleaned and transformed datasets.
-- Grouped summaries and pivot tables.
-- Column profiling and statistical reports.
-- Missing-data and data-quality reports.
-- Date analysis and validation results.
-
-## Technology Stack
-- **Python** – Application logic
-- **Streamlit** – Interactive web interface
-- **Pandas** – Data manipulation and analysis
-- **Matplotlib** – Data visualization
-
-## Project Structure
-
-```text
-dataset-analyzer/
-├── app.py
-├── requirements.txt
-├── README.md
-└── venv/                 # Local virtual environment (not required in Git)
-```
-
-## Installation and Setup
+## Getting Started
 
 ### 1. Clone the repository
 
@@ -101,49 +58,75 @@ git clone https://github.com/sharmaparth2502/dataset-analyzer.git
 cd dataset-analyzer
 ```
 
-### 2. Create a virtual environment
-
-```bash
-python -m venv venv
-```
-
-### 3. Activate the virtual environment
+### 2. Create and activate a virtual environment
 
 Windows PowerShell:
 
 ```powershell
-.\venv\Scripts\Activate.ps1
+python -m venv venv
+.env\Scripts\Activate.ps1
 ```
 
-### 4. Install dependencies
+macOS / Linux:
+
+```bash
+python3 -m venv venv
+source venv/bin/activate
+```
+
+### 3. Install dependencies
 
 ```bash
 pip install -r requirements.txt
 ```
 
-### 5. Run the application
+### 4. Run the application
 
 ```bash
 streamlit run app.py
 ```
 
-Streamlit will provide a local URL in the terminal. Open that URL in your browser to use the application.
+Streamlit will display a local URL in the terminal. Open that URL in your browser.
 
 ## How to Use
+
 1. Start the application.
-2. Upload a CSV file.
-3. Review the dataset overview and data-quality information.
-4. Open the analysis and visualization sections you need.
-5. Use filtering, cleaning, sampling, and transformation tools.
-6. Preview the resulting data.
-7. Download the processed dataset or generated report.
+2. Upload a CSV file using the file uploader.
+3. Expand the analysis, visualization, filtering, or cleaning sections you need.
+4. Select the relevant columns and configure the available options.
+5. Review the generated tables, charts, or transformed dataset.
+6. Use the download buttons to export results where available.
+
+## Project Structure
+
+```text
+dataset-analyzer/
+├── app.py
+├── requirements.txt
+└── README.md
+```
+
+## Technologies Used
+
+- Python
+- Streamlit
+- Pandas
+- Matplotlib
+
+## Notes
+
+- The application analyzes the uploaded dataset in memory; it does not overwrite the original CSV file.
+- Transformation sections generally create a separate result for preview and download.
+- Rolling statistics use the current row order. Sort records first if the intended calculation depends on chronological order.
+- Date-based features rely on columns detected as datetime fields or columns whose names contain `date` or `time`.
+- For reliable results, review inferred data types and date parsing before interpreting analysis outputs.
 
 ## Future Improvements
-- Support for additional input and export formats.
-- More advanced statistical analysis.
-- Additional interactive visualization options.
-- Performance improvements for large datasets.
-- Expanded automated data validation and preprocessing.
+
+- Automated test coverage for analysis and transformation workflows.
+- Additional interactive visualizations and export formats.
+- More configurable data-quality rules and reporting.
+- Deployment with a streamlined user experience.
 
 ## Author
 
@@ -153,4 +136,4 @@ GitHub: [sharmaparth2502](https://github.com/sharmaparth2502)
 
 ## License
 
-This project is developed for educational and portfolio purposes.
+This project is available under the terms of the license specified in the repository. If no license file is present, all rights are reserved by the author.
