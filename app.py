@@ -2860,3 +2860,87 @@ with st.expander("Rolling Statistics for Numerical Data"):
     else:
         st.info("At least two rows are required for rolling statistics.")
 
+# IQR-Based Outlier Indicator Columns
+with st.expander("IQR-Based Outlier Indicator Columns"):
+    st.write(
+        "Add True/False columns to identify values outside the selected "
+        "IQR limits. This marks potential outliers without deleting rows."
+    )
+    if numerical_columns:
+        indicator_columns = st.multiselect(
+            "Select numerical columns",
+            numerical_columns,
+            key="iqr_indicator_columns"
+        )
+        indicator_multiplier = st.slider(
+            "IQR multiplier",
+            min_value=1.0,
+            max_value=3.0,
+            value=1.5,
+            step=0.1,
+            key="iqr_indicator_multiplier"
+        )
+        if indicator_columns:
+            indicator_df = df.copy()
+            indicator_summary = []
+            proposed_indicator_names = [
+                f"{column}_is_outlier" for column in indicator_columns
+            ]
+            conflicts = [
+                name for name in proposed_indicator_names
+                if name in df.columns
+            ]
+            if conflicts:
+                st.warning(
+                    "These indicator columns already exist: "
+                    + ", ".join(conflicts)
+                )
+            else:
+                for column, indicator_name in zip(
+                    indicator_columns, proposed_indicator_names
+                ):
+                    valid_values = df[column].dropna()
+                    if len(valid_values) >= 4:
+                        q1 = valid_values.quantile(0.25)
+                        q3 = valid_values.quantile(0.75)
+                        iqr = q3 - q1
+                        lower_bound = q1 - indicator_multiplier * iqr
+                        upper_bound = q3 + indicator_multiplier * iqr
+                        outlier_mask = (
+                            (df[column] < lower_bound)
+                            | (df[column] > upper_bound)
+                        ).fillna(False)
+                        indicator_df[indicator_name] = outlier_mask.astype(bool)
+                        indicator_summary.append({
+                            "Column": column,
+                            "Lower Bound": round(float(lower_bound), 3),
+                            "Upper Bound": round(float(upper_bound), 3),
+                            "Flagged Values": int(outlier_mask.sum()),
+                            "Indicator Column": indicator_name
+                        })
+                    else:
+                        st.warning(
+                            f"'{column}' needs at least four non-missing "
+                            "values; no indicator was created for it."
+                        )
+
+                if indicator_summary:
+                    st.subheader("Outlier Indicator Summary")
+                    st.dataframe(
+                        pd.DataFrame(indicator_summary),
+                        hide_index=True,
+                        width="stretch"
+                    )
+                    st.dataframe(indicator_df.head(50), width="stretch")
+                    st.download_button(
+                        "Download Dataset with Outlier Indicators",
+                        indicator_df.to_csv(index=False).encode("utf-8"),
+                        "dataset_with_outlier_indicators.csv",
+                        "text/csv",
+                        key="download_iqr_indicator_dataset"
+                    )
+        else:
+            st.info("Select at least one numerical column.")
+    else:
+        st.info("No numerical columns are available for outlier indicators.")
+
