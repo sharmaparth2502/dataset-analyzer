@@ -2794,3 +2794,69 @@ with st.expander("Categorical Cross-Tabulation Analysis"):
     else:
         st.info("At least two categorical columns are required.")
 
+# Rolling Statistics for Numerical Data
+with st.expander("Rolling Statistics for Numerical Data"):
+    st.write(
+        "Calculate moving averages and other rolling statistics using the "
+        "current row order. Sort the dataset first if chronological order is needed."
+    )
+    if numerical_columns and len(df) >= 2:
+        rolling_column = st.selectbox(
+            "Select a numerical column",
+            numerical_columns,
+            key="rolling_statistics_column"
+        )
+        rolling_window = st.slider(
+            "Window size",
+            min_value=2,
+            max_value=min(len(df), 100),
+            value=min(7, len(df)),
+            key="rolling_statistics_window"
+        )
+        rolling_operation = st.selectbox(
+            "Rolling calculation",
+            ["Mean", "Sum", "Minimum", "Maximum", "Standard deviation"],
+            key="rolling_statistics_operation"
+        )
+        rolling_min_periods = st.selectbox(
+            "Minimum valid values required",
+            list(range(1, int(rolling_window) + 1)),
+            index=int(rolling_window) - 1,
+            key="rolling_statistics_min_periods"
+        )
+        operation_map = {
+            "Mean": "mean",
+            "Sum": "sum",
+            "Minimum": "min",
+            "Maximum": "max",
+            "Standard deviation": "std"
+        }
+        rolling_df = df.copy()
+        result_column = f"{rolling_column}_rolling_{operation_map[rolling_operation]}"
+        if result_column in rolling_df.columns:
+            st.warning(
+                f"The result column '{result_column}' already exists. "
+                "Choose another source column or rename the existing column first."
+            )
+        else:
+            rolling_df[result_column] = (
+                rolling_df[rolling_column]
+                .rolling(
+                    window=int(rolling_window),
+                    min_periods=int(rolling_min_periods)
+                )
+                .agg(operation_map[rolling_operation])
+            )
+            st.dataframe(rolling_df.head(50), width="stretch")
+            st.download_button(
+                "Download Dataset with Rolling Statistics",
+                rolling_df.to_csv(index=False).encode("utf-8"),
+                "dataset_with_rolling_statistics.csv",
+                "text/csv",
+                key="download_rolling_statistics_dataset"
+            )
+    elif not numerical_columns:
+        st.info("No numerical columns are available.")
+    else:
+        st.info("At least two rows are required for rolling statistics.")
+
