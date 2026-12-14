@@ -2729,314 +2729,315 @@ if uploaded_file is not None:
             st.info("No likely date columns were detected. Use a column name containing 'date' or 'time'.")
 
 
+
+
     st.divider()
     st.success("Dataset analysis finished.")
 
+    with st.expander("Categorical Cross-Tabulation Analysis"):
+        st.write("Compare the frequency distribution of two categorical columns.")
+        cross_tab_columns = df.select_dtypes(
+            include=["object", "category", "string", "bool"]
+        ).columns.tolist()
+
+        if len(cross_tab_columns) >= 2:
+            cross_col1, cross_col2 = st.columns(2)
+            with cross_col1:
+                cross_row_column = st.selectbox(
+                    "Rows", cross_tab_columns, key="crosstab_row_column"
+                )
+            available_cross_columns = [
+                column for column in cross_tab_columns
+                if column != cross_row_column
+            ]
+            with cross_col2:
+                cross_col_column = st.selectbox(
+                    "Columns", available_cross_columns,
+                    key="crosstab_column_column"
+                )
+
+            cross_tab_mode = st.selectbox(
+                "Display values as",
+                ["Counts", "Row percentages", "Column percentages"],
+                key="crosstab_display_mode"
+            )
+            cross_tab = pd.crosstab(
+                df[cross_row_column],
+                df[cross_col_column],
+                dropna=False
+            )
+
+            if cross_tab_mode == "Row percentages":
+                cross_tab_display = (
+                    cross_tab.div(cross_tab.sum(axis=1).replace(0, float("nan")), axis=0)
+                    .mul(100).round(2)
+                )
+            elif cross_tab_mode == "Column percentages":
+                cross_tab_display = (
+                    cross_tab.div(cross_tab.sum(axis=0).replace(0, float("nan")), axis=1)
+                    .mul(100).round(2)
+                )
+            else:
+                cross_tab_display = cross_tab
+
+            st.subheader("Cross-Tabulation Result")
+            st.dataframe(cross_tab_display, width="stretch")
+            st.download_button(
+                "Download Cross-Tabulation",
+                cross_tab_display.to_csv().encode("utf-8"),
+                "categorical_crosstab.csv",
+                "text/csv",
+                key="download_categorical_crosstab"
+            )
+        else:
+            st.info("At least two categorical columns are required.")
+
+    # Rolling Statistics for Numerical Data
+    with st.expander("Rolling Statistics for Numerical Data"):
+        st.write(
+            "Calculate moving averages and other rolling statistics using the "
+            "current row order. Sort the dataset first if chronological order is needed."
+        )
+        if numerical_columns and len(df) >= 2:
+            rolling_column = st.selectbox(
+                "Select a numerical column",
+                numerical_columns,
+                key="rolling_statistics_column"
+            )
+            rolling_window = st.slider(
+                "Window size",
+                min_value=2,
+                max_value=min(len(df), 100),
+                value=min(7, len(df)),
+                key="rolling_statistics_window"
+            )
+            rolling_operation = st.selectbox(
+                "Rolling calculation",
+                ["Mean", "Sum", "Minimum", "Maximum", "Standard deviation"],
+                key="rolling_statistics_operation"
+            )
+            rolling_min_periods = st.selectbox(
+                "Minimum valid values required",
+                list(range(1, int(rolling_window) + 1)),
+                index=int(rolling_window) - 1,
+                key="rolling_statistics_min_periods"
+            )
+            operation_map = {
+                "Mean": "mean",
+                "Sum": "sum",
+                "Minimum": "min",
+                "Maximum": "max",
+                "Standard deviation": "std"
+            }
+            rolling_df = df.copy()
+            result_column = f"{rolling_column}_rolling_{operation_map[rolling_operation]}"
+            if result_column in rolling_df.columns:
+                st.warning(
+                    f"The result column '{result_column}' already exists. "
+                    "Choose another source column or rename the existing column first."
+                )
+            else:
+                rolling_df[result_column] = (
+                    rolling_df[rolling_column]
+                    .rolling(
+                        window=int(rolling_window),
+                        min_periods=int(rolling_min_periods)
+                    )
+                    .agg(operation_map[rolling_operation])
+                )
+                st.dataframe(rolling_df.head(50), width="stretch")
+                st.download_button(
+                    "Download Dataset with Rolling Statistics",
+                    rolling_df.to_csv(index=False).encode("utf-8"),
+                    "dataset_with_rolling_statistics.csv",
+                    "text/csv",
+                    key="download_rolling_statistics_dataset"
+                )
+        elif not numerical_columns:
+            st.info("No numerical columns are available.")
+        else:
+            st.info("At least two rows are required for rolling statistics.")
+
+    # IQR-Based Outlier Indicator Columns
+    with st.expander("IQR-Based Outlier Indicator Columns"):
+        st.write(
+            "Add True/False columns to identify values outside the selected "
+            "IQR limits. This marks potential outliers without deleting rows."
+        )
+        if numerical_columns:
+            indicator_columns = st.multiselect(
+                "Select numerical columns",
+                numerical_columns,
+                key="iqr_indicator_columns"
+            )
+            indicator_multiplier = st.slider(
+                "IQR multiplier",
+                min_value=1.0,
+                max_value=3.0,
+                value=1.5,
+                step=0.1,
+                key="iqr_indicator_multiplier"
+            )
+            if indicator_columns:
+                indicator_df = df.copy()
+                indicator_summary = []
+                proposed_indicator_names = [
+                    f"{column}_is_outlier" for column in indicator_columns
+                ]
+                conflicts = [
+                    name for name in proposed_indicator_names
+                    if name in df.columns
+                ]
+                if conflicts:
+                    st.warning(
+                        "These indicator columns already exist: "
+                        + ", ".join(conflicts)
+                    )
+                else:
+                    for column, indicator_name in zip(
+                        indicator_columns, proposed_indicator_names
+                    ):
+                        valid_values = df[column].dropna()
+                        if len(valid_values) >= 4:
+                            q1 = valid_values.quantile(0.25)
+                            q3 = valid_values.quantile(0.75)
+                            iqr = q3 - q1
+                            lower_bound = q1 - indicator_multiplier * iqr
+                            upper_bound = q3 + indicator_multiplier * iqr
+                            outlier_mask = (
+                                (df[column] < lower_bound)
+                                | (df[column] > upper_bound)
+                            ).fillna(False)
+                            indicator_df[indicator_name] = outlier_mask.astype(bool)
+                            indicator_summary.append({
+                                "Column": column,
+                                "Lower Bound": round(float(lower_bound), 3),
+                                "Upper Bound": round(float(upper_bound), 3),
+                                "Flagged Values": int(outlier_mask.sum()),
+                                "Indicator Column": indicator_name
+                            })
+                        else:
+                            st.warning(
+                                f"'{column}' needs at least four non-missing "
+                                "values; no indicator was created for it."
+                            )
+
+                    if indicator_summary:
+                        st.subheader("Outlier Indicator Summary")
+                        st.dataframe(
+                            pd.DataFrame(indicator_summary),
+                            hide_index=True,
+                            width="stretch"
+                        )
+                        st.dataframe(indicator_df.head(50), width="stretch")
+                        st.download_button(
+                            "Download Dataset with Outlier Indicators",
+                            indicator_df.to_csv(index=False).encode("utf-8"),
+                            "dataset_with_outlier_indicators.csv",
+                            "text/csv",
+                            key="download_iqr_indicator_dataset"
+                        )
+            else:
+                st.info("Select at least one numerical column.")
+        else:
+            st.info("No numerical columns are available for outlier indicators.")
+
+    # Date Difference Feature Generator
+    with st.expander("Date Difference Feature Generator"):
+        st.write(
+            "Create a numerical feature showing the time difference between "
+            "two date-like columns. Invalid or missing dates remain missing."
+        )
+        date_feature_candidates = [
+            column for column in df.columns
+            if (
+                pd.api.types.is_datetime64_any_dtype(df[column])
+                or "date" in str(column).lower()
+                or "time" in str(column).lower()
+            )
+        ]
+        if len(date_feature_candidates) >= 2:
+            date_start_column = st.selectbox(
+                "Earlier / start date column",
+                date_feature_candidates,
+                key="date_difference_start_column"
+            )
+            end_date_options = [
+                column for column in date_feature_candidates
+                if column != date_start_column
+            ]
+            date_end_column = st.selectbox(
+                "Later / end date column",
+                end_date_options,
+                key="date_difference_end_column"
+            )
+            date_difference_unit = st.selectbox(
+                "Difference unit",
+                ["Days", "Hours", "Minutes", "Seconds"],
+                key="date_difference_unit"
+            )
+            date_difference_name = st.text_input(
+                "New feature column name",
+                value="date_difference_days" if date_difference_unit == "Days"
+                else f"date_difference_{date_difference_unit.lower()}",
+                key="date_difference_feature_name"
+            )
+            if st.button(
+                "Create Date Difference Feature",
+                key="create_date_difference_feature"
+            ):
+                clean_difference_name = date_difference_name.strip()
+                if not clean_difference_name:
+                    st.error("Please enter a name for the new feature.")
+                elif clean_difference_name in df.columns:
+                    st.error("A column with this name already exists.")
+                else:
+                    parsed_start = pd.to_datetime(
+                        df[date_start_column], errors="coerce"
+                    )
+                    parsed_end = pd.to_datetime(
+                        df[date_end_column], errors="coerce"
+                    )
+                    difference = parsed_end - parsed_start
+                    seconds_per_unit = {
+                        "Days": 86400,
+                        "Hours": 3600,
+                        "Minutes": 60,
+                        "Seconds": 1
+                    }
+                    difference_values = (
+                        difference.dt.total_seconds()
+                        / seconds_per_unit[date_difference_unit]
+                    )
+                    date_difference_df = df.copy()
+                    date_difference_df[clean_difference_name] = difference_values
+                    st.session_state["date_difference_feature_result"] = (
+                        date_difference_df
+                    )
+                    st.session_state["date_difference_feature_name"] = (
+                        clean_difference_name
+                    )
+                    st.success("Date difference feature created.")
+            if "date_difference_feature_result" in st.session_state:
+                date_difference_df = st.session_state[
+                    "date_difference_feature_result"
+                ]
+                st.dataframe(date_difference_df.head(50), width="stretch")
+                st.download_button(
+                    "Download Dataset with Date Difference",
+                    date_difference_df.to_csv(index=False).encode("utf-8"),
+                    "dataset_with_date_difference.csv",
+                    "text/csv",
+                    key="download_date_difference_dataset"
+                )
+        elif len(date_feature_candidates) == 1:
+            st.info("At least two date-like columns are required.")
+        else:
+            st.info(
+                "No date-like columns were detected. Use column names containing "
+                "'date' or 'time', or convert columns to datetime first."
+            )
+
+
 else:
     st.info("Upload a CSV file to get started.")
-
-# Categorical Cross-Tabulation Analysis
-with st.expander("Categorical Cross-Tabulation Analysis"):
-    st.write("Compare the frequency distribution of two categorical columns.")
-    cross_tab_columns = df.select_dtypes(
-        include=["object", "category", "string", "bool"]
-    ).columns.tolist()
-
-    if len(cross_tab_columns) >= 2:
-        cross_col1, cross_col2 = st.columns(2)
-        with cross_col1:
-            cross_row_column = st.selectbox(
-                "Rows", cross_tab_columns, key="crosstab_row_column"
-            )
-        available_cross_columns = [
-            column for column in cross_tab_columns
-            if column != cross_row_column
-        ]
-        with cross_col2:
-            cross_col_column = st.selectbox(
-                "Columns", available_cross_columns,
-                key="crosstab_column_column"
-            )
-
-        cross_tab_mode = st.selectbox(
-            "Display values as",
-            ["Counts", "Row percentages", "Column percentages"],
-            key="crosstab_display_mode"
-        )
-        cross_tab = pd.crosstab(
-            df[cross_row_column],
-            df[cross_col_column],
-            dropna=False
-        )
-
-        if cross_tab_mode == "Row percentages":
-            cross_tab_display = (
-                cross_tab.div(cross_tab.sum(axis=1).replace(0, float("nan")), axis=0)
-                .mul(100).round(2)
-            )
-        elif cross_tab_mode == "Column percentages":
-            cross_tab_display = (
-                cross_tab.div(cross_tab.sum(axis=0).replace(0, float("nan")), axis=1)
-                .mul(100).round(2)
-            )
-        else:
-            cross_tab_display = cross_tab
-
-        st.subheader("Cross-Tabulation Result")
-        st.dataframe(cross_tab_display, width="stretch")
-        st.download_button(
-            "Download Cross-Tabulation",
-            cross_tab_display.to_csv().encode("utf-8"),
-            "categorical_crosstab.csv",
-            "text/csv",
-            key="download_categorical_crosstab"
-        )
-    else:
-        st.info("At least two categorical columns are required.")
-
-# Rolling Statistics for Numerical Data
-with st.expander("Rolling Statistics for Numerical Data"):
-    st.write(
-        "Calculate moving averages and other rolling statistics using the "
-        "current row order. Sort the dataset first if chronological order is needed."
-    )
-    if numerical_columns and len(df) >= 2:
-        rolling_column = st.selectbox(
-            "Select a numerical column",
-            numerical_columns,
-            key="rolling_statistics_column"
-        )
-        rolling_window = st.slider(
-            "Window size",
-            min_value=2,
-            max_value=min(len(df), 100),
-            value=min(7, len(df)),
-            key="rolling_statistics_window"
-        )
-        rolling_operation = st.selectbox(
-            "Rolling calculation",
-            ["Mean", "Sum", "Minimum", "Maximum", "Standard deviation"],
-            key="rolling_statistics_operation"
-        )
-        rolling_min_periods = st.selectbox(
-            "Minimum valid values required",
-            list(range(1, int(rolling_window) + 1)),
-            index=int(rolling_window) - 1,
-            key="rolling_statistics_min_periods"
-        )
-        operation_map = {
-            "Mean": "mean",
-            "Sum": "sum",
-            "Minimum": "min",
-            "Maximum": "max",
-            "Standard deviation": "std"
-        }
-        rolling_df = df.copy()
-        result_column = f"{rolling_column}_rolling_{operation_map[rolling_operation]}"
-        if result_column in rolling_df.columns:
-            st.warning(
-                f"The result column '{result_column}' already exists. "
-                "Choose another source column or rename the existing column first."
-            )
-        else:
-            rolling_df[result_column] = (
-                rolling_df[rolling_column]
-                .rolling(
-                    window=int(rolling_window),
-                    min_periods=int(rolling_min_periods)
-                )
-                .agg(operation_map[rolling_operation])
-            )
-            st.dataframe(rolling_df.head(50), width="stretch")
-            st.download_button(
-                "Download Dataset with Rolling Statistics",
-                rolling_df.to_csv(index=False).encode("utf-8"),
-                "dataset_with_rolling_statistics.csv",
-                "text/csv",
-                key="download_rolling_statistics_dataset"
-            )
-    elif not numerical_columns:
-        st.info("No numerical columns are available.")
-    else:
-        st.info("At least two rows are required for rolling statistics.")
-
-# IQR-Based Outlier Indicator Columns
-with st.expander("IQR-Based Outlier Indicator Columns"):
-    st.write(
-        "Add True/False columns to identify values outside the selected "
-        "IQR limits. This marks potential outliers without deleting rows."
-    )
-    if numerical_columns:
-        indicator_columns = st.multiselect(
-            "Select numerical columns",
-            numerical_columns,
-            key="iqr_indicator_columns"
-        )
-        indicator_multiplier = st.slider(
-            "IQR multiplier",
-            min_value=1.0,
-            max_value=3.0,
-            value=1.5,
-            step=0.1,
-            key="iqr_indicator_multiplier"
-        )
-        if indicator_columns:
-            indicator_df = df.copy()
-            indicator_summary = []
-            proposed_indicator_names = [
-                f"{column}_is_outlier" for column in indicator_columns
-            ]
-            conflicts = [
-                name for name in proposed_indicator_names
-                if name in df.columns
-            ]
-            if conflicts:
-                st.warning(
-                    "These indicator columns already exist: "
-                    + ", ".join(conflicts)
-                )
-            else:
-                for column, indicator_name in zip(
-                    indicator_columns, proposed_indicator_names
-                ):
-                    valid_values = df[column].dropna()
-                    if len(valid_values) >= 4:
-                        q1 = valid_values.quantile(0.25)
-                        q3 = valid_values.quantile(0.75)
-                        iqr = q3 - q1
-                        lower_bound = q1 - indicator_multiplier * iqr
-                        upper_bound = q3 + indicator_multiplier * iqr
-                        outlier_mask = (
-                            (df[column] < lower_bound)
-                            | (df[column] > upper_bound)
-                        ).fillna(False)
-                        indicator_df[indicator_name] = outlier_mask.astype(bool)
-                        indicator_summary.append({
-                            "Column": column,
-                            "Lower Bound": round(float(lower_bound), 3),
-                            "Upper Bound": round(float(upper_bound), 3),
-                            "Flagged Values": int(outlier_mask.sum()),
-                            "Indicator Column": indicator_name
-                        })
-                    else:
-                        st.warning(
-                            f"'{column}' needs at least four non-missing "
-                            "values; no indicator was created for it."
-                        )
-
-                if indicator_summary:
-                    st.subheader("Outlier Indicator Summary")
-                    st.dataframe(
-                        pd.DataFrame(indicator_summary),
-                        hide_index=True,
-                        width="stretch"
-                    )
-                    st.dataframe(indicator_df.head(50), width="stretch")
-                    st.download_button(
-                        "Download Dataset with Outlier Indicators",
-                        indicator_df.to_csv(index=False).encode("utf-8"),
-                        "dataset_with_outlier_indicators.csv",
-                        "text/csv",
-                        key="download_iqr_indicator_dataset"
-                    )
-        else:
-            st.info("Select at least one numerical column.")
-    else:
-        st.info("No numerical columns are available for outlier indicators.")
-
-# Date Difference Feature Generator
-with st.expander("Date Difference Feature Generator"):
-    st.write(
-        "Create a numerical feature showing the time difference between "
-        "two date-like columns. Invalid or missing dates remain missing."
-    )
-    date_feature_candidates = [
-        column for column in df.columns
-        if (
-            pd.api.types.is_datetime64_any_dtype(df[column])
-            or "date" in str(column).lower()
-            or "time" in str(column).lower()
-        )
-    ]
-    if len(date_feature_candidates) >= 2:
-        date_start_column = st.selectbox(
-            "Earlier / start date column",
-            date_feature_candidates,
-            key="date_difference_start_column"
-        )
-        end_date_options = [
-            column for column in date_feature_candidates
-            if column != date_start_column
-        ]
-        date_end_column = st.selectbox(
-            "Later / end date column",
-            end_date_options,
-            key="date_difference_end_column"
-        )
-        date_difference_unit = st.selectbox(
-            "Difference unit",
-            ["Days", "Hours", "Minutes", "Seconds"],
-            key="date_difference_unit"
-        )
-        date_difference_name = st.text_input(
-            "New feature column name",
-            value="date_difference_days" if date_difference_unit == "Days"
-            else f"date_difference_{date_difference_unit.lower()}",
-            key="date_difference_feature_name"
-        )
-        if st.button(
-            "Create Date Difference Feature",
-            key="create_date_difference_feature"
-        ):
-            clean_difference_name = date_difference_name.strip()
-            if not clean_difference_name:
-                st.error("Please enter a name for the new feature.")
-            elif clean_difference_name in df.columns:
-                st.error("A column with this name already exists.")
-            else:
-                parsed_start = pd.to_datetime(
-                    df[date_start_column], errors="coerce"
-                )
-                parsed_end = pd.to_datetime(
-                    df[date_end_column], errors="coerce"
-                )
-                difference = parsed_end - parsed_start
-                seconds_per_unit = {
-                    "Days": 86400,
-                    "Hours": 3600,
-                    "Minutes": 60,
-                    "Seconds": 1
-                }
-                difference_values = (
-                    difference.dt.total_seconds()
-                    / seconds_per_unit[date_difference_unit]
-                )
-                date_difference_df = df.copy()
-                date_difference_df[clean_difference_name] = difference_values
-                st.session_state["date_difference_feature_result"] = (
-                    date_difference_df
-                )
-                st.session_state["date_difference_feature_name"] = (
-                    clean_difference_name
-                )
-                st.success("Date difference feature created.")
-        if "date_difference_feature_result" in st.session_state:
-            date_difference_df = st.session_state[
-                "date_difference_feature_result"
-            ]
-            st.dataframe(date_difference_df.head(50), width="stretch")
-            st.download_button(
-                "Download Dataset with Date Difference",
-                date_difference_df.to_csv(index=False).encode("utf-8"),
-                "dataset_with_date_difference.csv",
-                "text/csv",
-                key="download_date_difference_dataset"
-            )
-    elif len(date_feature_candidates) == 1:
-        st.info("At least two date-like columns are required.")
-    else:
-        st.info(
-            "No date-like columns were detected. Use column names containing "
-            "'date' or 'time', or convert columns to datetime first."
-        )
-
