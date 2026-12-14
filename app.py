@@ -2731,9 +2731,6 @@ if uploaded_file is not None:
 
 
 
-    st.divider()
-    st.success("Dataset analysis finished.")
-
     with st.expander("Categorical Cross-Tabulation Analysis"):
         st.write("Compare the frequency distribution of two categorical columns.")
         cross_tab_columns = df.select_dtypes(
@@ -3038,6 +3035,9 @@ if uploaded_file is not None:
                 "'date' or 'time', or convert columns to datetime first."
             )
 
+
+    st.divider()
+    st.success("Dataset analysis finished.")
 
 else:
     st.info("Upload a CSV file to get started.")
