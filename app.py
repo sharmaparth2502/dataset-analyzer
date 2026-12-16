@@ -3036,6 +3036,162 @@ if uploaded_file is not None:
             )
 
 
+
+    # Dataset Merge and Join
+    with st.expander("Dataset Merge and Join"):
+        st.write(
+            "Combine the uploaded dataset with a second CSV file using one or "
+            "more matching columns. Choose an inner, left, right, or outer join."
+        )
+
+        second_uploaded_file = st.file_uploader(
+            "Upload a second CSV file",
+            type=["csv"],
+            key="merge_second_csv_upload"
+        )
+
+        if second_uploaded_file is not None:
+            try:
+                try:
+                    second_df = pd.read_csv(second_uploaded_file)
+                except UnicodeDecodeError:
+                    second_uploaded_file.seek(0)
+                    second_df = pd.read_csv(
+                        second_uploaded_file, encoding="latin-1"
+                    )
+            except (
+                pd.errors.EmptyDataError,
+                pd.errors.ParserError,
+                UnicodeError
+            ) as merge_error:
+                st.error(f"Could not read the second CSV file: {merge_error}")
+                second_df = None
+
+            if second_df is not None:
+                if second_df.empty or len(second_df.columns) == 0:
+                    st.warning("The second CSV file does not contain any data.")
+                else:
+                    st.write(
+                        f"First dataset: {len(df):,} rows × {len(df.columns):,} columns"
+                    )
+                    st.write(
+                        f"Second dataset: {len(second_df):,} rows × "
+                        f"{len(second_df.columns):,} columns"
+                    )
+
+                    common_merge_columns = [
+                        column for column in df.columns
+                        if column in second_df.columns
+                    ]
+
+                    merge_left_keys = st.multiselect(
+                        "Matching column(s) from the first dataset",
+                        df.columns.tolist(),
+                        default=common_merge_columns[:1],
+                        key="merge_left_keys"
+                    )
+                    merge_right_keys = st.multiselect(
+                        "Matching column(s) from the second dataset",
+                        second_df.columns.tolist(),
+                        default=common_merge_columns[:1],
+                        key="merge_right_keys"
+                    )
+                    st.caption(
+                        "Select corresponding columns in the same order. "
+                        "The column names may differ between the datasets."
+                    )
+
+                    merge_how = st.selectbox(
+                        "Join type",
+                        ["Inner", "Left", "Right", "Outer"],
+                        key="dataset_merge_how"
+                    )
+                    merge_suffix_left = st.text_input(
+                        "Suffix for overlapping columns in first dataset",
+                        value="_first",
+                        key="merge_suffix_left"
+                    )
+                    merge_suffix_right = st.text_input(
+                        "Suffix for overlapping columns in second dataset",
+                        value="_second",
+                        key="merge_suffix_right"
+                    )
+                    merge_indicator = st.checkbox(
+                        "Add a column showing where each row came from",
+                        value=False,
+                        key="merge_add_indicator"
+                    )
+
+                    if st.button(
+                        "Merge Datasets",
+                        key="run_dataset_merge"
+                    ):
+                        if (
+                            not merge_left_keys
+                            or not merge_right_keys
+                        ):
+                            st.error("Select matching columns in both datasets.")
+                        elif len(merge_left_keys) != len(merge_right_keys):
+                            st.error(
+                                "Select the same number of matching columns "
+                                "from both datasets."
+                            )
+                        elif not merge_suffix_left or not merge_suffix_right:
+                            st.error("Enter both column suffixes.")
+                        elif merge_suffix_left == merge_suffix_right:
+                            st.error("The two column suffixes must be different.")
+                        else:
+                            try:
+                                merged_result = pd.merge(
+                                    df,
+                                    second_df,
+                                    how=merge_how.lower(),
+                                    left_on=merge_left_keys,
+                                    right_on=merge_right_keys,
+                                    suffixes=(
+                                        merge_suffix_left,
+                                        merge_suffix_right
+                                    ),
+                                    indicator=merge_indicator,
+                                    sort=False
+                                )
+                                st.session_state["dataset_merge_result"] = (
+                                    merged_result
+                                )
+                                st.success(
+                                    "Datasets merged successfully."
+                                )
+                            except (ValueError, TypeError, KeyError) as merge_error:
+                                st.error(
+                                    f"Could not merge the datasets: {merge_error}"
+                                )
+
+                    if "dataset_merge_result" in st.session_state:
+                        merged_result = st.session_state["dataset_merge_result"]
+                        merge_metric1, merge_metric2, merge_metric3 = st.columns(3)
+                        merge_metric1.metric(
+                            "Merged Rows", f"{len(merged_result):,}"
+                        )
+                        merge_metric2.metric(
+                            "Merged Columns", f"{len(merged_result.columns):,}"
+                        )
+                        merge_metric3.metric(
+                            "Duplicate Rows", f"{int(merged_result.duplicated().sum()):,}"
+                        )
+                        st.dataframe(
+                            merged_result.head(100),
+                            width="stretch"
+                        )
+                        st.download_button(
+                            "Download Merged Dataset",
+                            merged_result.to_csv(index=False).encode("utf-8"),
+                            "merged_dataset.csv",
+                            "text/csv",
+                            key="download_merged_dataset"
+                        )
+        else:
+            st.info("Upload a second CSV file to use the merge feature.")
+
     st.divider()
     st.success("Dataset analysis finished.")
 
