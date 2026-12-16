@@ -3192,6 +3192,92 @@ if uploaded_file is not None:
         else:
             st.info("Upload a second CSV file to use the merge feature.")
 
+
+    # Stratified Data Sampling
+    with st.expander("Stratified Data Sampling"):
+        st.write(
+            "Create a sample that keeps approximately the same proportion of "
+            "each category as the original dataset."
+        )
+
+        stratify_column = st.selectbox(
+            "Select the column to preserve category proportions",
+            df.columns.tolist(),
+            key="stratified_sampling_column"
+        )
+        sample_fraction = st.slider(
+            "Percentage of rows to sample",
+            min_value=5,
+            max_value=100,
+            value=20,
+            step=5,
+            key="stratified_sampling_fraction"
+        )
+        random_seed = st.number_input(
+            "Random seed",
+            min_value=0,
+            max_value=999999,
+            value=42,
+            step=1,
+            key="stratified_sampling_seed"
+        )
+
+        if st.button(
+            "Generate Stratified Sample",
+            key="generate_stratified_sample"
+        ):
+            try:
+                # Sampling each group separately preserves its share of the
+                # selected column in the resulting dataset.
+                stratified_result = (
+                    df.groupby(
+                        stratify_column,
+                        dropna=False,
+                        group_keys=False
+                    )
+                    .sample(
+                        frac=sample_fraction / 100,
+                        random_state=int(random_seed)
+                    )
+                    .sort_index()
+                )
+
+                st.session_state["stratified_sampling_result"] = (
+                    stratified_result
+                )
+                st.success("Stratified sample generated successfully.")
+            except (ValueError, TypeError, KeyError) as sampling_error:
+                st.error(
+                    f"Could not generate the stratified sample: {sampling_error}"
+                )
+
+        if "stratified_sampling_result" in st.session_state:
+            stratified_result = st.session_state["stratified_sampling_result"]
+            sample_metric1, sample_metric2, sample_metric3 = st.columns(3)
+            sample_metric1.metric(
+                "Original Rows", f"{len(df):,}"
+            )
+            sample_metric2.metric(
+                "Sample Rows", f"{len(stratified_result):,}"
+            )
+            sample_metric3.metric(
+                "Sample Size", f"{len(stratified_result) / len(df) * 100:.1f}%"
+                if len(df) else "0%"
+            )
+
+            st.write("Sample preview")
+            st.dataframe(
+                stratified_result.head(100),
+                width="stretch"
+            )
+            st.download_button(
+                "Download Stratified Sample",
+                stratified_result.to_csv(index=False).encode("utf-8"),
+                "stratified_sample.csv",
+                "text/csv",
+                key="download_stratified_sample"
+            )
+
     st.divider()
     st.success("Dataset analysis finished.")
 
