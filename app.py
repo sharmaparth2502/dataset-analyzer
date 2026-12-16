@@ -3278,6 +3278,115 @@ if uploaded_file is not None:
                 key="download_stratified_sample"
             )
 
+
+    # Cumulative Statistics
+    with st.expander("Cumulative Statistics"):
+        st.write(
+            "Calculate running totals, maximums, minimums, and averages "
+            "for selected numerical columns."
+        )
+
+        if numerical_columns:
+            cumulative_columns = st.multiselect(
+                "Select numerical columns",
+                numerical_columns,
+                key="cumulative_statistics_columns"
+            )
+            cumulative_operations = st.multiselect(
+                "Select cumulative calculations",
+                ["Cumulative Sum", "Cumulative Maximum",
+                 "Cumulative Minimum", "Cumulative Average"],
+                default=["Cumulative Sum", "Cumulative Average"],
+                key="cumulative_statistics_operations"
+            )
+            cumulative_prefix = st.text_input(
+                "Generated column suffix",
+                value="_cumulative",
+                key="cumulative_statistics_suffix"
+            ).strip()
+
+            if st.button(
+                "Calculate Cumulative Statistics",
+                key="calculate_cumulative_statistics"
+            ):
+                if not cumulative_columns:
+                    st.error("Select at least one numerical column.")
+                elif not cumulative_operations:
+                    st.error("Select at least one cumulative calculation.")
+                elif not cumulative_prefix:
+                    st.error("Enter a suffix for the generated columns.")
+                else:
+                    cumulative_result = df.copy()
+                    operation_map = {
+                        "Cumulative Sum": "sum",
+                        "Cumulative Maximum": "max",
+                        "Cumulative Minimum": "min",
+                        "Cumulative Average": "mean"
+                    }
+                    generated_names = []
+                    for column in cumulative_columns:
+                        for operation in cumulative_operations:
+                            new_name = (
+                                f"{column}{cumulative_prefix}_"
+                                f"{operation.lower().replace(' ', '_')}"
+                            )
+                            generated_names.append(new_name)
+
+                    conflicts = [
+                        name for name in generated_names
+                        if name in cumulative_result.columns
+                    ]
+
+                    if conflicts:
+                        st.error(
+                            "These generated column names already exist: "
+                            + ", ".join(conflicts)
+                        )
+                    else:
+                        for column in cumulative_columns:
+                            values = pd.to_numeric(
+                                cumulative_result[column], errors="coerce"
+                            )
+                            for operation in cumulative_operations:
+                                operation_name = operation_map[operation]
+                                new_name = (
+                                    f"{column}{cumulative_prefix}_"
+                                    f"{operation.lower().replace(' ', '_')}"
+                                )
+                                if operation_name == "sum":
+                                    cumulative_result[new_name] = values.cumsum()
+                                elif operation_name == "max":
+                                    cumulative_result[new_name] = values.cummax()
+                                elif operation_name == "min":
+                                    cumulative_result[new_name] = values.cummin()
+                                else:
+                                    cumulative_result[new_name] = (
+                                        values.expanding(min_periods=1).mean()
+                                    )
+
+                        st.session_state["cumulative_statistics_result"] = (
+                            cumulative_result
+                        )
+                        st.success("Cumulative statistics calculated.")
+
+            if "cumulative_statistics_result" in st.session_state:
+                cumulative_result = st.session_state[
+                    "cumulative_statistics_result"
+                ]
+                st.dataframe(
+                    cumulative_result.head(100),
+                    width="stretch"
+                )
+                st.download_button(
+                    "Download Dataset with Cumulative Statistics",
+                    cumulative_result.to_csv(index=False).encode("utf-8"),
+                    "dataset_with_cumulative_statistics.csv",
+                    "text/csv",
+                    key="download_cumulative_statistics"
+                )
+        else:
+            st.info("No numerical columns are available for cumulative statistics.")
+
     st.divider()
     st.success("Dataset analysis finished.")
 
