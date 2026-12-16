@@ -3387,6 +3387,67 @@ if uploaded_file is not None:
         else:
             st.info("No numerical columns are available for cumulative statistics.")
 
+
+    # Duplicate Column Detection
+    with st.expander("Duplicate Column Detection"):
+        st.write(
+            "Find columns that contain exactly the same values in every row. "
+            "This can help identify redundant columns."
+        )
+
+        duplicate_column_groups = []
+        checked_columns = set()
+
+        for column in df.columns:
+            if column in checked_columns:
+                continue
+
+            matching_columns = [column]
+            for other_column in df.columns:
+                if other_column == column or other_column in checked_columns:
+                    continue
+
+                try:
+                    if df[column].equals(df[other_column]):
+                        matching_columns.append(other_column)
+                except (TypeError, ValueError):
+                    continue
+
+            if len(matching_columns) > 1:
+                duplicate_column_groups.append(matching_columns)
+                checked_columns.update(matching_columns)
+
+        if duplicate_column_groups:
+            duplicate_column_rows = []
+            for group_number, columns_in_group in enumerate(
+                duplicate_column_groups, start=1
+            ):
+                duplicate_column_rows.append({
+                    "Group": group_number,
+                    "Matching Columns": ", ".join(
+                        str(name) for name in columns_in_group
+                    ),
+                    "Number of Matching Columns": len(columns_in_group)
+                })
+
+            duplicate_columns_summary = pd.DataFrame(
+                duplicate_column_rows
+            )
+            st.metric(
+                "Duplicate Column Groups",
+                len(duplicate_column_groups)
+            )
+            st.dataframe(
+                duplicate_columns_summary,
+                width="stretch"
+            )
+            st.caption(
+                "Columns are considered duplicates only when their values "
+                "and row order match exactly."
+            )
+        else:
+            st.success("No identical columns were found.")
+
     st.divider()
     st.success("Dataset analysis finished.")
 
