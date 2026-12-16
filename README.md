@@ -137,3 +137,31 @@ GitHub: [sharmaparth2502](https://github.com/sharmaparth2502)
 ## License
 
 This project is available under the terms of the license specified in the repository. If no license file is present, all rights are reserved by the author.
+
+## Additional Data Operations
+
+### Dataset Merge and Join
+- Upload a second CSV dataset.
+- Merge datasets using matching columns.
+- Supports Inner, Left, Right, and Outer joins.
+- Customize suffixes for overlapping columns.
+- Preview and download merged datasets.
+
+### Stratified Data Sampling
+- Generate samples while maintaining category proportions.
+- Select the column used for stratification.
+- Customize sample percentage and random seed.
+- Preview and download sampled datasets.
+
+### Cumulative Statistics
+- Calculate cumulative sum, maximum, minimum, and average.
+- Select multiple numerical columns.
+- Generate additional statistical columns.
+- Download the transformed dataset.
+
+### Duplicate Column Detection
+- Identify columns containing identical values.
+- Group matching columns for easier inspection.
+- Display duplicate column group counts.
+- Original dataset remains unchanged.
+
