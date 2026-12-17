@@ -3603,6 +3603,20 @@ if uploaded_file is not None:
         else:
             st.info("Categorical data validation requires a text or categorical column.")
 
+    # Dataset Schema Export
+    with st.expander("Dataset Schema Export"):
+        st.write("Create a downloadable data dictionary describing each column in the uploaded dataset.")
+        schema_report = pd.DataFrame({
+            "Column": [str(column) for column in df.columns],
+            "Data Type": [str(dtype) for dtype in df.dtypes],
+            "Non-Missing Values": [int(value) for value in df.notna().sum()],
+            "Missing Values": [int(value) for value in df.isna().sum()],
+            "Missing Percentage": [(float(value) / len(df) * 100) for value in df.isna().sum()],
+            "Unique Values": [int(value) for value in df.nunique(dropna=True)],
+        })
+        st.dataframe(schema_report, hide_index=True, width="stretch")
+        st.download_button("Download Dataset Schema", schema_report.to_csv(index=False).encode("utf-8"), "dataset_schema.csv", "text/csv", key="download_dataset_schema")
+
     st.divider()
     st.success("Dataset analysis finished.")
 
