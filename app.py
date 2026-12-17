@@ -3578,6 +3578,31 @@ if uploaded_file is not None:
                 st.dataframe(conditional_result[[condition_column, output_name]].head(50), width="stretch")
                 st.download_button("Download Dataset with Conditional Column", conditional_result.to_csv(index=False).encode("utf-8"), "dataset_with_conditional_column.csv", "text/csv", key="download_conditional_column")
 
+    # Categorical Data Validation
+    with st.expander("Categorical Data Validation"):
+        st.write("Define the allowed values for a categorical column and identify records outside that list.")
+        if categorical_columns:
+            validation_column = st.selectbox("Column to validate", categorical_columns, key="category_validation_column")
+            allowed_text = st.text_area("Allowed values (enter one value per line)", key="category_allowed_values", placeholder="Approved\nPending\nRejected")
+            allowed_values = [value.strip() for value in allowed_text.splitlines() if value.strip()]
+            if allowed_values:
+                validation_result = df.copy()
+                valid_mask = validation_result[validation_column].astype("string").isin(allowed_values) & validation_result[validation_column].notna()
+                invalid_mask = ~valid_mask
+                st.metric("Invalid or missing records", int(invalid_mask.sum()))
+                validation_summary = pd.DataFrame({"Status": ["Valid", "Invalid or missing"], "Rows": [int(valid_mask.sum()), int(invalid_mask.sum())]})
+                st.dataframe(validation_summary, hide_index=True, width="stretch")
+                if invalid_mask.any():
+                    st.subheader("Records requiring review")
+                    st.dataframe(validation_result.loc[invalid_mask], width="stretch")
+                else:
+                    st.success("All records match the allowed values.")
+                st.download_button("Download Validation Results", validation_result.loc[invalid_mask].to_csv(index=False).encode("utf-8"), "categorical_validation_issues.csv", "text/csv", key="download_category_validation")
+            else:
+                st.info("Enter at least one allowed value to run validation.")
+        else:
+            st.info("Categorical data validation requires a text or categorical column.")
+
     st.divider()
     st.success("Dataset analysis finished.")
 
