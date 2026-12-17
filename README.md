@@ -165,3 +165,14 @@ This project is available under the terms of the license specified in the reposi
 - Display duplicate column group counts.
 - Original dataset remains unchanged.
 
+### Additional data validation and transformation
+- Group infrequent categorical values under a configurable replacement label.
+- Create a new column from numerical or text-based conditions.
+- Validate categorical columns against a user-defined list of allowed values.
+- Export a dataset schema report with data types, missing-value counts, completeness, and unique-value counts.
+
+### Numerical distribution comparison
+- Select two numerical columns for comparison.
+- Review descriptive statistics side by side.
+- Compare distributions with an overlaid histogram.
+
