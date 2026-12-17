@@ -3448,6 +3448,78 @@ if uploaded_file is not None:
         else:
             st.success("No identical columns were found.")
 
+    # Rare Category Grouping
+    with st.expander("Rare Category Grouping"):
+        st.write(
+            "Combine infrequent values in a categorical column into a single "
+            "group. The original dataset is not changed."
+        )
+        if categorical_columns:
+            rare_column = st.selectbox(
+                "Select a categorical column",
+                categorical_columns,
+                key="rare_category_column"
+            )
+            rare_threshold = st.slider(
+                "Minimum category frequency",
+                min_value=1,
+                max_value=max(2, len(df)),
+                value=min(5, max(1, len(df))),
+                step=1,
+                key="rare_category_threshold"
+            )
+            rare_label = st.text_input(
+                "Replacement label for rare categories",
+                value="Other",
+                key="rare_category_label"
+            ).strip()
+
+            if rare_label:
+                rare_result = df.copy()
+                category_counts = rare_result[rare_column].value_counts(
+                    dropna=True
+                )
+                rare_values = category_counts[
+                    category_counts < int(rare_threshold)
+                ].index
+                rare_mask = rare_result[rare_column].isin(rare_values)
+                missing_mask = rare_result[rare_column].isna()
+                rare_result[rare_column] = rare_result[rare_column].astype(object)
+                rare_result.loc[rare_mask | missing_mask, rare_column] = rare_label
+
+                rare_summary = pd.DataFrame({
+                    "Metric": [
+                        "Original categories",
+                        "Rare categories grouped",
+                        "Rows grouped"
+                    ],
+                    "Value": [
+                        int(df[rare_column].nunique(dropna=False)),
+                        int(len(rare_values) + (1 if missing_mask.any() else 0)),
+                        int((rare_mask | missing_mask).sum())
+                    ]
+                })
+                st.dataframe(rare_summary, hide_index=True, width="stretch")
+                st.subheader("Updated Category Frequencies")
+                st.dataframe(
+                    rare_result[rare_column].value_counts(dropna=False)
+                    .rename("Count").reset_index(),
+                    hide_index=True,
+                    width="stretch"
+                )
+                st.dataframe(rare_result.head(50), width="stretch")
+                st.download_button(
+                    "Download Dataset with Grouped Categories",
+                    rare_result.to_csv(index=False).encode("utf-8"),
+                    "dataset_with_grouped_categories.csv",
+                    "text/csv",
+                    key="download_rare_category_grouping"
+                )
+            else:
+                st.warning("Enter a replacement label before grouping categories.")
+        else:
+            st.info("Rare category grouping requires at least one categorical column.")
+
     st.divider()
     st.success("Dataset analysis finished.")
 
