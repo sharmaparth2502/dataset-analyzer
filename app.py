@@ -3617,6 +3617,33 @@ if uploaded_file is not None:
         st.dataframe(schema_report, hide_index=True, width="stretch")
         st.download_button("Download Dataset Schema", schema_report.to_csv(index=False).encode("utf-8"), "dataset_schema.csv", "text/csv", key="download_dataset_schema")
 
+    # Numerical Distribution Comparison
+    with st.expander("Numerical Distribution Comparison"):
+        st.write("Compare the distributions of two numerical columns using summary statistics and histograms.")
+        if len(numerical_columns) >= 2:
+            distribution_columns = st.multiselect("Select two numerical columns", numerical_columns, default=numerical_columns[:2], max_selections=2, key="distribution_comparison_columns")
+            if len(distribution_columns) == 2:
+                first_values = df[distribution_columns[0]].dropna()
+                second_values = df[distribution_columns[1]].dropna()
+                distribution_summary = pd.DataFrame({
+                    distribution_columns[0]: first_values.describe(),
+                    distribution_columns[1]: second_values.describe()
+                })
+                st.dataframe(distribution_summary, width="stretch")
+                figure, axis = plt.subplots()
+                axis.hist(first_values, bins=20, alpha=0.55, label=distribution_columns[0])
+                axis.hist(second_values, bins=20, alpha=0.55, label=distribution_columns[1])
+                axis.set_title("Numerical Distribution Comparison")
+                axis.set_xlabel("Value")
+                axis.set_ylabel("Frequency")
+                axis.legend()
+                st.pyplot(figure)
+                plt.close(figure)
+            else:
+                st.info("Select exactly two numerical columns to compare.")
+        else:
+            st.info("At least two numerical columns are required for this comparison.")
+
     st.divider()
     st.success("Dataset analysis finished.")
 
