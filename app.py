@@ -3520,6 +3520,64 @@ if uploaded_file is not None:
         else:
             st.info("Rare category grouping requires at least one categorical column.")
 
+    # Conditional Column Creator
+    with st.expander("Conditional Column Creator"):
+        st.write("Create a new column by assigning one value when a condition is met and another when it is not.")
+        condition_column = st.selectbox("Condition column", df.columns.tolist(), key="conditional_column_source")
+        condition_series = df[condition_column]
+        condition_type = "Numerical" if pd.api.types.is_numeric_dtype(condition_series) else "Categorical / Text"
+        condition_operator = st.selectbox(
+            "Condition", 
+            (["Equals", "Does not equal", "Greater than", "Greater than or equal to", "Less than", "Less than or equal to", "Between", "Is missing", "Is not missing"] if condition_type == "Numerical" else ["Equals", "Does not equal", "Contains", "Does not contain", "Is missing", "Is not missing"]),
+            key="conditional_column_operator"
+        )
+        condition_mask = None
+        if condition_operator in ["Is missing", "Is not missing"]:
+            condition_mask = condition_series.isna() if condition_operator == "Is missing" else condition_series.notna()
+        elif condition_type == "Numerical":
+            if condition_operator == "Between":
+                low_value = st.number_input("Minimum value", value=float(condition_series.min()) if condition_series.notna().any() else 0.0, key="conditional_low")
+                high_value = st.number_input("Maximum value", value=float(condition_series.max()) if condition_series.notna().any() else 0.0, key="conditional_high")
+                if low_value <= high_value:
+                    condition_mask = condition_series.between(low_value, high_value, inclusive="both")
+                else:
+                    st.warning("Minimum value must not exceed maximum value.")
+            else:
+                compare_value = st.number_input("Compare with", value=float(condition_series.median()) if condition_series.notna().any() else 0.0, key="conditional_compare_number")
+                operations = {
+                    "Equals": condition_series == compare_value,
+                    "Does not equal": condition_series != compare_value,
+                    "Greater than": condition_series > compare_value,
+                    "Greater than or equal to": condition_series >= compare_value,
+                    "Less than": condition_series < compare_value,
+                    "Less than or equal to": condition_series <= compare_value,
+                }
+                condition_mask = operations[condition_operator]
+        else:
+            compare_text = st.text_input("Compare with", key="conditional_compare_text")
+            if condition_operator == "Equals":
+                condition_mask = condition_series.astype("string").eq(compare_text)
+            elif condition_operator == "Does not equal":
+                condition_mask = condition_series.astype("string").ne(compare_text)
+            elif condition_operator == "Contains":
+                condition_mask = condition_series.astype("string").str.contains(compare_text, case=False, na=False, regex=False)
+            elif condition_operator == "Does not contain":
+                condition_mask = ~condition_series.astype("string").str.contains(compare_text, case=False, na=False, regex=False)
+        output_name = st.text_input("New column name", value="Condition Result", key="conditional_output_name").strip()
+        true_value = st.text_input("Value when condition is true", value="Yes", key="conditional_true_value")
+        false_value = st.text_input("Value when condition is false", value="No", key="conditional_false_value")
+        if condition_mask is not None:
+            if not output_name:
+                st.warning("Enter a name for the new column.")
+            elif output_name in df.columns:
+                st.warning("A column with this name already exists. Choose a different name.")
+            else:
+                conditional_result = df.copy()
+                conditional_result[output_name] = condition_mask.fillna(False).map({True: true_value, False: false_value})
+                st.metric("Rows matching condition", int(condition_mask.fillna(False).sum()))
+                st.dataframe(conditional_result[[condition_column, output_name]].head(50), width="stretch")
+                st.download_button("Download Dataset with Conditional Column", conditional_result.to_csv(index=False).encode("utf-8"), "dataset_with_conditional_column.csv", "text/csv", key="download_conditional_column")
+
     st.divider()
     st.success("Dataset analysis finished.")
 
