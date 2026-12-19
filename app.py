@@ -3687,6 +3687,32 @@ if uploaded_file is not None:
         else:
             st.info("This feature requires at least one text column and one missing-value token.")
 
+
+    # Dataset Row Identifier Generator
+    with st.expander("Dataset Row Identifier Generator"):
+        st.write("Add a unique identifier to each row without changing the original uploaded dataset.")
+        id_column_name = st.text_input(
+            "Identifier column name", value="Record_ID", key="generated_row_id_name"
+        ).strip()
+        id_start = st.number_input(
+            "Starting number", min_value=0, value=1, step=1, key="generated_row_id_start"
+        )
+        if not id_column_name:
+            st.warning("Enter a name for the identifier column.")
+        elif id_column_name in df.columns:
+            st.warning("That column name already exists. Choose a different name.")
+        else:
+            identified_df = df.copy()
+            identified_df.insert(0, id_column_name, range(int(id_start), int(id_start) + len(df)))
+            st.metric("Unique identifiers generated", len(identified_df))
+            st.dataframe(identified_df.head(50), width="stretch")
+            st.download_button(
+                "Download Dataset with Row Identifiers",
+                identified_df.to_csv(index=False).encode("utf-8"),
+                "dataset_with_row_identifiers.csv", "text/csv",
+                key="download_generated_row_ids"
+            )
+
     st.divider()
     st.success("Dataset analysis finished.")
 
