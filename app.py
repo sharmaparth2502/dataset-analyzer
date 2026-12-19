@@ -3748,6 +3748,49 @@ if uploaded_file is not None:
         else:
             st.info("This analysis requires at least one categorical and one numerical column.")
 
+
+    # Date Gap Analysis
+    with st.expander("Date Gap Analysis"):
+        st.write("Measure the time gaps between consecutive valid dates in a selected date column.")
+        date_candidates = [
+            column for column in df.columns
+            if "date" in str(column).lower() or "time" in str(column).lower()
+        ]
+        if date_candidates:
+            gap_column = st.selectbox(
+                "Select date or time column", date_candidates, key="date_gap_column"
+            )
+            parsed_for_gaps = pd.to_datetime(df[gap_column], errors="coerce").dropna().sort_values()
+            if len(parsed_for_gaps) >= 2:
+                gaps = parsed_for_gaps.diff().dropna()
+                gap_report = pd.DataFrame({
+                    "Metric": ["Valid dates", "Consecutive gaps", "Smallest gap (days)", "Average gap (days)", "Largest gap (days)"],
+                    "Value": [
+                        int(len(parsed_for_gaps)), int(len(gaps)),
+                        round(gaps.min().total_seconds() / 86400, 3),
+                        round(gaps.mean().total_seconds() / 86400, 3),
+                        round(gaps.max().total_seconds() / 86400, 3)
+                    ]
+                })
+                gap_details = pd.DataFrame({
+                    "Earlier Date": parsed_for_gaps.iloc[:-1].reset_index(drop=True),
+                    "Later Date": parsed_for_gaps.iloc[1:].reset_index(drop=True),
+                    "Gap (Days)": gaps.dt.total_seconds().to_numpy() / 86400
+                })
+                st.dataframe(gap_report, hide_index=True, width="stretch")
+                st.subheader("Consecutive Date Gaps")
+                st.dataframe(gap_details.head(100), hide_index=True, width="stretch")
+                st.download_button(
+                    "Download Date Gap Report",
+                    gap_details.to_csv(index=False).encode("utf-8"),
+                    "date_gap_analysis.csv", "text/csv",
+                    key="download_date_gap_analysis"
+                )
+            else:
+                st.info("At least two valid dates are required to calculate gaps.")
+        else:
+            st.info("No date/time-named columns were detected in this dataset.")
+
     st.divider()
     st.success("Dataset analysis finished.")
 
