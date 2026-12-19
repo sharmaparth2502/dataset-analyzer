@@ -3713,6 +3713,41 @@ if uploaded_file is not None:
                 key="download_generated_row_ids"
             )
 
+
+    # Group-wise Summary Comparison
+    with st.expander("Group-wise Summary Comparison"):
+        st.write("Compare a numerical measure across the categories of a selected grouping column.")
+        if categorical_columns and numerical_columns:
+            group_column = st.selectbox(
+                "Group records by", categorical_columns, key="group_compare_category"
+            )
+            measure_column = st.selectbox(
+                "Numerical measure", numerical_columns, key="group_compare_measure"
+            )
+            summary_stat = st.selectbox(
+                "Summary statistic", ["Mean", "Median", "Sum", "Minimum", "Maximum", "Count"],
+                key="group_compare_statistic"
+            )
+            stat_map = {
+                "Mean": "mean", "Median": "median", "Sum": "sum",
+                "Minimum": "min", "Maximum": "max", "Count": "count"
+            }
+            grouped_comparison = (
+                df.groupby(group_column, dropna=False)[measure_column]
+                .agg(stat_map[summary_stat]).reset_index(name=summary_stat)
+                .sort_values(summary_stat, ascending=False)
+            )
+            st.dataframe(grouped_comparison, hide_index=True, width="stretch")
+            st.bar_chart(grouped_comparison.set_index(group_column)[summary_stat])
+            st.download_button(
+                "Download Group-wise Comparison",
+                grouped_comparison.to_csv(index=False).encode("utf-8"),
+                "group_wise_summary_comparison.csv", "text/csv",
+                key="download_group_wise_comparison"
+            )
+        else:
+            st.info("This analysis requires at least one categorical and one numerical column.")
+
     st.divider()
     st.success("Dataset analysis finished.")
 
