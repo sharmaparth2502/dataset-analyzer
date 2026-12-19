@@ -3644,6 +3644,49 @@ if uploaded_file is not None:
         else:
             st.info("At least two numerical columns are required for this comparison.")
 
+
+    # Custom Missing Value Token Cleaner
+    with st.expander("Custom Missing Value Token Cleaner"):
+        st.write("Convert text placeholders such as N/A, unknown or '-' into real missing values.")
+        text_candidates = df.select_dtypes(include=["object", "category", "string"]).columns.tolist()
+        token_text = st.text_area(
+            "Missing-value tokens (one per line)",
+            value="N/A\nNA\nnull\nNone\nunknown\n-",
+            key="custom_missing_tokens"
+        )
+        custom_tokens = [token.strip() for token in token_text.splitlines() if token.strip()]
+        if text_candidates and custom_tokens:
+            token_columns = st.multiselect(
+                "Columns to check", text_candidates,
+                default=text_candidates,
+                key="custom_missing_token_columns"
+            )
+            if token_columns:
+                token_result = df.copy()
+                replacement_counts = {}
+                for column in token_columns:
+                    values = token_result[column].astype("string").str.strip()
+                    mask = values.str.casefold().isin([token.casefold() for token in custom_tokens]) & token_result[column].notna()
+                    replacement_counts[column] = int(mask.sum())
+                    token_result.loc[mask, column] = pd.NA
+                token_summary = pd.DataFrame({
+                    "Column": list(replacement_counts),
+                    "Placeholder Values Converted": list(replacement_counts.values())
+                })
+                st.dataframe(token_summary, hide_index=True, width="stretch")
+                st.metric("Total placeholders converted", sum(replacement_counts.values()))
+                st.dataframe(token_result.head(50), width="stretch")
+                st.download_button(
+                    "Download Cleaned Dataset",
+                    token_result.to_csv(index=False).encode("utf-8"),
+                    "dataset_with_standardized_missing_values.csv", "text/csv",
+                    key="download_custom_missing_tokens"
+                )
+            else:
+                st.info("Select at least one text column.")
+        else:
+            st.info("This feature requires at least one text column and one missing-value token.")
+
     st.divider()
     st.success("Dataset analysis finished.")
 
