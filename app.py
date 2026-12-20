@@ -3835,6 +3835,49 @@ if uploaded_file is not None:
         else:
             st.info("This report requires at least one categorical column.")
 
+
+
+    # Numerical Percentile Summary
+    with st.expander("Numerical Percentile Summary"):
+        st.write("Inspect selected percentiles for one or more numerical columns.")
+        if numerical_columns:
+            percentile_columns = st.multiselect(
+                "Select numerical columns",
+                numerical_columns,
+                default=numerical_columns[:min(3, len(numerical_columns))],
+                key="percentile_summary_columns"
+            )
+            percentile_choices = st.multiselect(
+                "Choose percentiles",
+                [1, 5, 10, 25, 50, 75, 90, 95, 99],
+                default=[25, 50, 75, 90],
+                key="percentile_summary_choices"
+            )
+            if percentile_columns and percentile_choices:
+                percentile_table = df[percentile_columns].quantile(
+                    [value / 100 for value in percentile_choices]
+                ).transpose()
+                percentile_table.columns = [
+                    f"{value}th Percentile" for value in percentile_choices
+                ]
+                percentile_table.insert(
+                    0, "Non-Missing Values",
+                    df[percentile_columns].count()
+                )
+                st.dataframe(percentile_table.round(3), width="stretch")
+                st.download_button(
+                    "Download Percentile Summary",
+                    percentile_table.to_csv().encode("utf-8"),
+                    "numerical_percentile_summary.csv", "text/csv",
+                    key="download_numerical_percentile_summary"
+                )
+            elif not percentile_columns:
+                st.info("Select at least one numerical column.")
+            else:
+                st.info("Select at least one percentile.")
+        else:
+            st.info("No numerical columns are available for percentile analysis.")
+
     st.divider()
     st.success("Dataset analysis finished.")
 
