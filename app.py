@@ -3878,6 +3878,78 @@ if uploaded_file is not None:
         else:
             st.info("No numerical columns are available for percentile analysis.")
 
+
+
+    # Row-Level Dataset Comparison
+    with st.expander("Row-Level Dataset Comparison"):
+        st.write("Compare records in the uploaded dataset with another CSV using their shared columns.")
+        row_comparison_file = st.file_uploader(
+            "Upload a second CSV for row comparison",
+            type=["csv"],
+            key="row_level_comparison_upload"
+        )
+        if row_comparison_file is not None:
+            try:
+                try:
+                    row_comparison_df = pd.read_csv(row_comparison_file)
+                except UnicodeDecodeError:
+                    row_comparison_file.seek(0)
+                    row_comparison_df = pd.read_csv(
+                        row_comparison_file, encoding="latin-1"
+                    )
+
+                shared_row_columns = [
+                    column for column in df.columns
+                    if column in row_comparison_df.columns
+                ]
+                if not shared_row_columns:
+                    st.warning("The two datasets do not have any columns in common.")
+                else:
+                    selected_match_columns = st.multiselect(
+                        "Columns used to match records",
+                        shared_row_columns,
+                        default=shared_row_columns,
+                        key="row_comparison_match_columns"
+                    )
+                    if selected_match_columns:
+                        current_keys = df[selected_match_columns].astype("string").fillna("<MISSING>")
+                        other_keys = row_comparison_df[selected_match_columns].astype("string").fillna("<MISSING>")
+                        current_tuples = set(map(tuple, current_keys.to_numpy()))
+                        other_tuples = set(map(tuple, other_keys.to_numpy()))
+                        current_mask = current_keys.apply(tuple, axis=1).isin(other_tuples)
+                        other_mask = other_keys.apply(tuple, axis=1).isin(current_tuples)
+                        current_only = df.loc[~current_mask].copy()
+                        other_only = row_comparison_df.loc[~other_mask].copy()
+                        matching_count = int(current_mask.sum())
+
+                        compare_metric1, compare_metric2, compare_metric3 = st.columns(3)
+                        compare_metric1.metric("Matching Current Rows", matching_count)
+                        compare_metric2.metric("Only in Current Dataset", len(current_only))
+                        compare_metric3.metric("Only in Second Dataset", len(other_only))
+
+                        st.subheader("Rows only in the current dataset")
+                        st.dataframe(current_only, width="stretch")
+                        st.subheader("Rows only in the second dataset")
+                        st.dataframe(other_only, width="stretch")
+                        st.download_button(
+                            "Download Current-only Rows",
+                            current_only.to_csv(index=False).encode("utf-8"),
+                            "rows_only_in_current_dataset.csv", "text/csv",
+                            key="download_current_only_rows"
+                        )
+                        st.download_button(
+                            "Download Second-dataset-only Rows",
+                            other_only.to_csv(index=False).encode("utf-8"),
+                            "rows_only_in_second_dataset.csv", "text/csv",
+                            key="download_second_only_rows"
+                        )
+                    else:
+                        st.info("Select at least one shared column for matching.")
+            except (pd.errors.EmptyDataError, pd.errors.ParserError, UnicodeError) as compare_error:
+                st.error(f"Could not read the comparison CSV: {compare_error}")
+        else:
+            st.info("Upload another CSV to compare its records with the current dataset.")
+
     st.divider()
     st.success("Dataset analysis finished.")
 
