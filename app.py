@@ -3950,6 +3950,60 @@ if uploaded_file is not None:
         else:
             st.info("Upload another CSV to compare its records with the current dataset.")
 
+
+
+    # Text Pattern Search
+    with st.expander("Text Pattern Search"):
+        st.write("Find records that match a regular-expression pattern in selected text columns.")
+        pattern_columns = df.select_dtypes(
+            include=["object", "category", "string"]
+        ).columns.tolist()
+        if pattern_columns:
+            selected_pattern_columns = st.multiselect(
+                "Text columns to search",
+                pattern_columns,
+                default=pattern_columns,
+                key="text_pattern_columns"
+            )
+            pattern_text = st.text_input(
+                "Regular-expression pattern",
+                placeholder=r"e.g. ^[A-Z]{2}[0-9]+$",
+                key="text_pattern_input"
+            )
+            pattern_case_sensitive = st.checkbox(
+                "Case-sensitive matching",
+                value=False,
+                key="text_pattern_case_sensitive"
+            )
+            if pattern_text.strip() and selected_pattern_columns:
+                try:
+                    pattern_mask = pd.Series(False, index=df.index)
+                    for pattern_column in selected_pattern_columns:
+                        pattern_matches = df[pattern_column].astype("string").str.contains(
+                            pattern_text,
+                            case=pattern_case_sensitive,
+                            regex=True,
+                            na=False
+                        )
+                        pattern_mask = pattern_mask | pattern_matches
+                    pattern_results = df.loc[pattern_mask].copy()
+                    st.metric("Matching Records", len(pattern_results))
+                    st.dataframe(pattern_results, width="stretch")
+                    st.download_button(
+                        "Download Pattern Search Results",
+                        pattern_results.to_csv(index=False).encode("utf-8"),
+                        "text_pattern_search_results.csv", "text/csv",
+                        key="download_text_pattern_results"
+                    )
+                except re.error as pattern_error:
+                    st.error(f"Invalid regular-expression pattern: {pattern_error}")
+            elif not selected_pattern_columns:
+                st.info("Select at least one text column.")
+            else:
+                st.info("Enter a regular-expression pattern to search.")
+        else:
+            st.info("No text or categorical columns are available for pattern search.")
+
     st.divider()
     st.success("Dataset analysis finished.")
 
