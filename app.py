@@ -1,6 +1,7 @@
 import streamlit as st
 import pandas as pd
 import matplotlib.pyplot as plt
+import re
 
 st.set_page_config(page_title="Dataset Analyzer", layout="wide")
 st.title("Dataset Analyzer")
@@ -3790,6 +3791,49 @@ if uploaded_file is not None:
                 st.info("At least two valid dates are required to calculate gaps.")
         else:
             st.info("No date/time-named columns were detected in this dataset.")
+
+
+
+    # Category-wise Missingness Analysis
+    with st.expander("Category-wise Missingness Analysis"):
+        st.write("Compare missing-value counts and completeness across groups in a categorical column.")
+        if categorical_columns:
+            missing_group_column = st.selectbox(
+                "Group records by", categorical_columns,
+                key="missingness_group_column"
+            )
+            missing_analysis_columns = st.multiselect(
+                "Columns to inspect for missing values",
+                [column for column in df.columns if column != missing_group_column],
+                default=[column for column in df.columns if column != missing_group_column][:5],
+                key="missingness_analysis_columns"
+            )
+            if missing_analysis_columns:
+                grouped_missing = df.groupby(
+                    missing_group_column, dropna=False
+                )[missing_analysis_columns].agg(
+                    lambda values: int(values.isna().sum())
+                )
+                group_sizes = df.groupby(
+                    missing_group_column, dropna=False
+                ).size()
+                missing_percentages = grouped_missing.div(
+                    group_sizes.replace(0, float("nan")), axis=0
+                ).mul(100).round(2)
+                st.subheader("Missing-value counts by group")
+                st.dataframe(grouped_missing, width="stretch")
+                st.subheader("Missing-value percentage by group")
+                st.dataframe(missing_percentages, width="stretch")
+                st.download_button(
+                    "Download Category-wise Missingness Report",
+                    missing_percentages.to_csv().encode("utf-8"),
+                    "category_wise_missingness.csv", "text/csv",
+                    key="download_category_wise_missingness"
+                )
+            else:
+                st.info("Select at least one column to inspect.")
+        else:
+            st.info("This report requires at least one categorical column.")
 
     st.divider()
     st.success("Dataset analysis finished.")
