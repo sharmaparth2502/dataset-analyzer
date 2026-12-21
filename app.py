@@ -4088,6 +4088,118 @@ if uploaded_file is not None:
                 "one numerical column."
             )
 
+
+    # Category Contribution Analysis
+    with st.expander("Category Contribution (Pareto) Analysis"):
+        if categorical_columns and numerical_columns:
+            contribution_category = st.selectbox(
+                "Group records by",
+                categorical_columns,
+                key="contribution_category_column"
+            )
+            contribution_value = st.selectbox(
+                "Numerical value column",
+                numerical_columns,
+                key="contribution_value_column"
+            )
+            contribution_method = st.selectbox(
+                "Calculate contribution using",
+                ["Sum", "Record Count"],
+                key="contribution_method"
+            )
+            contribution_limit = st.slider(
+                "Number of categories to display",
+                min_value=5,
+                max_value=30,
+                value=10,
+                key="contribution_category_limit"
+            )
+
+            if contribution_method == "Sum":
+                contribution_data = (
+                    df.groupby(contribution_category, dropna=False)[contribution_value]
+                    .sum(min_count=1)
+                    .rename("Contribution Value")
+                    .reset_index()
+                )
+            else:
+                contribution_data = (
+                    df.groupby(contribution_category, dropna=False)
+                    .size()
+                    .rename("Contribution Value")
+                    .reset_index()
+                )
+
+            contribution_data = contribution_data.dropna(
+                subset=["Contribution Value"]
+            ).sort_values("Contribution Value", ascending=False)
+
+            if not contribution_data.empty:
+                total_contribution = contribution_data["Contribution Value"].sum()
+                if total_contribution > 0 and (
+                    contribution_data["Contribution Value"] >= 0
+                ).all():
+                    contribution_data["Contribution (%)"] = (
+                        contribution_data["Contribution Value"]
+                        / total_contribution * 100
+                    )
+                    contribution_data["Cumulative Contribution (%)"] = (
+                        contribution_data["Contribution (%)"].cumsum()
+                    )
+
+                    displayed_contribution = contribution_data.head(
+                        contribution_limit
+                    ).copy()
+
+                    st.subheader("Category Contribution Table")
+                    st.dataframe(
+                        displayed_contribution.round(2),
+                        hide_index=True,
+                        width="stretch"
+                    )
+
+                    fig, ax = plt.subplots(figsize=(chart_width, chart_height))
+                    positions = range(len(displayed_contribution))
+                    ax.bar(
+                        positions,
+                        displayed_contribution["Contribution (%)"],
+                        label="Contribution (%)"
+                    )
+                    ax.set_xticks(list(positions))
+                    ax.set_xticklabels(
+                        displayed_contribution[contribution_category]
+                        .fillna("Missing").astype(str),
+                        rotation=35,
+                        ha="right"
+                    )
+                    ax.set_ylabel("Contribution (%)")
+                    ax.set_xlabel(contribution_category)
+                    ax.set_title("Category Contribution")
+                    ax.grid(axis="y", linestyle="--", alpha=0.4)
+                    fig.tight_layout()
+                    st.pyplot(fig)
+                    plt.close(fig)
+
+                    st.download_button(
+                        "Download Category Contribution Report",
+                        contribution_data.to_csv(index=False).encode("utf-8"),
+                        "category_contribution_report.csv",
+                        "text/csv",
+                        key="download_category_contribution"
+                    )
+                else:
+                    st.warning(
+                        "Contribution percentages require non-negative values "
+                        "and a positive total. Try Record Count or another column."
+                    )
+            else:
+                st.info("No usable category values were found.")
+        else:
+            st.info(
+                "Category contribution analysis requires categorical and "
+                "numerical columns."
+            )
+
     st.divider()
     st.success("Dataset analysis finished.")
 
