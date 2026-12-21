@@ -4004,6 +4004,90 @@ if uploaded_file is not None:
         else:
             st.info("No text or categorical columns are available for pattern search.")
 
+
+    # Period-over-Period Numeric Analysis
+    with st.expander("Period-over-Period Numeric Analysis"):
+        date_options = [
+            column for column in df.columns
+            if "date" in str(column).lower()
+            or "time" in str(column).lower()
+            or pd.api.types.is_datetime64_any_dtype(df[column])
+        ]
+
+        if date_options and numerical_columns:
+            period_date_column = st.selectbox(
+                "Select a date or time column",
+                date_options,
+                key="period_change_date_column"
+            )
+            period_value_column = st.selectbox(
+                "Select a numerical column",
+                numerical_columns,
+                key="period_change_value_column"
+            )
+            period_frequency = st.selectbox(
+                "Analysis period",
+                ["Day", "Week", "Month", "Quarter", "Year"],
+                key="period_change_frequency"
+            )
+            period_aggregation = st.selectbox(
+                "Aggregation",
+                ["Sum", "Mean", "Count"],
+                key="period_change_aggregation"
+            )
+
+            frequency_map = {
+                "Day": "D", "Week": "W", "Month": "MS",
+                "Quarter": "QS", "Year": "YS"
+            }
+            aggregation_map = {
+                "Sum": "sum", "Mean": "mean", "Count": "count"
+            }
+
+            period_data = pd.DataFrame({
+                "Date": pd.to_datetime(df[period_date_column], errors="coerce"),
+                "Value": df[period_value_column]
+            }).dropna(subset=["Date"])
+
+            if not period_data.empty:
+                period_result = (
+                    period_data.set_index("Date")["Value"]
+                    .resample(frequency_map[period_frequency])
+                    .agg(aggregation_map[period_aggregation])
+                    .dropna()
+                    .rename("Current Period")
+                    .to_frame()
+                )
+                period_result["Previous Period"] = period_result["Current Period"].shift(1)
+                period_result["Absolute Change"] = (
+                    period_result["Current Period"] - period_result["Previous Period"]
+                )
+                period_result["Percentage Change"] = (
+                    period_result["Current Period"].pct_change(fill_method=None) * 100
+                )
+                period_result = period_result.reset_index()
+                period_result["Date"] = period_result["Date"].astype(str)
+
+                st.subheader("Period-wise Results")
+                st.dataframe(period_result.round(2), hide_index=True, width="stretch")
+                st.line_chart(
+                    period_result.set_index("Date")[["Current Period", "Previous Period"]]
+                )
+                st.download_button(
+                    "Download Period-over-Period Report",
+                    period_result.to_csv(index=False).encode("utf-8"),
+                    "period_over_period_analysis.csv",
+                    "text/csv",
+                    key="download_period_over_period"
+                )
+            else:
+                st.info("No valid dates were found in the selected column.")
+        else:
+            st.info(
+                "This analysis requires at least one date-like column and "
+                "one numerical column."
+            )
+
     st.divider()
     st.success("Dataset analysis finished.")
 
