@@ -2,6 +2,7 @@ import streamlit as st
 import pandas as pd
 import matplotlib.pyplot as plt
 import re
+import math
 
 st.set_page_config(page_title="Dataset Analyzer", layout="wide")
 st.title("Dataset Analyzer")
@@ -4199,6 +4200,109 @@ if uploaded_file is not None:
                 "Category contribution analysis requires categorical and "
                 "numerical columns."
             )
+
+
+    # Numerical Data Transformation
+    with st.expander("Numerical Data Transformation"):
+        if numerical_columns:
+            transform_columns = st.multiselect(
+                "Select numerical columns to transform",
+                numerical_columns,
+                key="numeric_transform_columns"
+            )
+            transform_method = st.selectbox(
+                "Transformation",
+                [
+                    "Square", "Square Root", "Natural Logarithm",
+                    "Absolute Value", "Reciprocal"
+                ],
+                key="numeric_transform_method"
+            )
+            transformed_column_suffix = st.text_input(
+                "New column name suffix",
+                value="_transformed",
+                key="numeric_transform_suffix"
+            )
+
+            if st.button(
+                "Apply Numerical Transformation",
+                key="apply_numeric_transformation"
+            ):
+                suffix = transformed_column_suffix.strip()
+                if not transform_columns:
+                    st.warning("Select at least one numerical column.")
+                elif not suffix:
+                    st.error("Enter a suffix for the new columns.")
+                elif any(f"{column}{suffix}" in df.columns for column in transform_columns):
+                    st.error(
+                        "A generated column name already exists. Choose a different suffix."
+                    )
+                else:
+                    transformed_df = df.copy()
+                    transformation_summary = []
+
+                    for column in transform_columns:
+                        original_values = df[column]
+                        if transform_method == "Square":
+                            new_values = original_values ** 2
+                        elif transform_method == "Square Root":
+                            valid_mask = original_values >= 0
+                            new_values = original_values.where(valid_mask) ** 0.5
+                        elif transform_method == "Natural Logarithm":
+                            valid_mask = original_values > 0
+                            new_values = original_values.where(valid_mask).map(
+                                lambda value: math.log(value) if pd.notna(value) else float("nan")
+                            )
+                        elif transform_method == "Absolute Value":
+                            new_values = original_values.abs()
+                        else:
+                            valid_mask = original_values != 0
+                            new_values = (1 / original_values.where(valid_mask))
+
+                        new_values = new_values.replace(
+                            [float("inf"), float("-inf")], float("nan")
+                        )
+                        transformed_name = f"{column}{suffix}"
+                        transformed_df[transformed_name] = new_values
+
+                        invalid_count = int(
+                            (original_values.notna() & new_values.isna()).sum()
+                        )
+                        transformation_summary.append({
+                            "Original Column": column,
+                            "New Column": transformed_name,
+                            "Transformation": transform_method,
+                            "Values Converted to Missing": invalid_count
+                        })
+
+                    st.session_state["numeric_transformation_result"] = transformed_df
+                    st.session_state["numeric_transformation_summary"] = pd.DataFrame(
+                        transformation_summary
+                    )
+                    st.success("Numerical transformation completed.")
+
+            if "numeric_transformation_result" in st.session_state:
+                transformed_df = st.session_state["numeric_transformation_result"]
+                transformation_summary = st.session_state[
+                    "numeric_transformation_summary"
+                ]
+                st.subheader("Transformation Summary")
+                st.dataframe(
+                    transformation_summary,
+                    hide_index=True,
+                    width="stretch"
+                )
+                st.subheader("Transformed Dataset Preview")
+                st.dataframe(transformed_df.head(50), width="stretch")
+                st.download_button(
+                    "Download Transformed Dataset",
+                    transformed_df.to_csv(index=False).encode("utf-8"),
+                    "numerically_transformed_dataset.csv",
+                    "text/csv",
+                    key="download_numeric_transformation"
+                )
+        else:
+            st.info("Numerical transformation requires at least one numerical column.")
 
     st.divider()
     st.success("Dataset analysis finished.")
