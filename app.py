@@ -4304,6 +4304,165 @@ if uploaded_file is not None:
         else:
             st.info("Numerical transformation requires at least one numerical column.")
 
+
+    # Dataset Distribution Shift Comparison
+    with st.expander("Dataset Distribution Shift Comparison"):
+        st.write(
+            "Compare numerical summaries and categorical distributions between "
+            "the uploaded dataset and a second CSV file."
+        )
+        drift_file = st.file_uploader(
+            "Upload a second CSV for distribution comparison",
+            type=["csv"],
+            key="distribution_shift_csv_upload"
+        )
+
+        if drift_file is not None:
+            try:
+                try:
+                    drift_df = pd.read_csv(drift_file)
+                except UnicodeDecodeError:
+                    drift_file.seek(0)
+                    drift_df = pd.read_csv(drift_file, encoding="latin-1")
+
+                if drift_df.empty or len(drift_df.columns) == 0:
+                    st.warning("The comparison file does not contain usable data.")
+                else:
+                    shared_columns = [
+                        column for column in df.columns
+                        if column in drift_df.columns
+                    ]
+                    numeric_shared = [
+                        column for column in shared_columns
+                        if pd.api.types.is_numeric_dtype(df[column])
+                        and pd.api.types.is_numeric_dtype(drift_df[column])
+                    ]
+                    categorical_shared = [
+                        column for column in shared_columns
+                        if column in categorical_columns
+                        and (
+                            pd.api.types.is_object_dtype(drift_df[column])
+                            or isinstance(drift_df[column].dtype, pd.CategoricalDtype)
+                            or pd.api.types.is_string_dtype(drift_df[column])
+                        )
+                    ]
+
+                    st.metric("Shared Columns", len(shared_columns))
+
+                    if numeric_shared:
+                        st.subheader("Numerical Distribution Comparison")
+                        drift_numeric_column = st.selectbox(
+                            "Select a shared numerical column",
+                            numeric_shared,
+                            key="drift_numeric_column"
+                        )
+                        current_values = df[drift_numeric_column].dropna()
+                        comparison_values = drift_df[drift_numeric_column].dropna()
+
+                        numeric_comparison = pd.DataFrame({
+                            "Metric": ["Valid Values", "Mean", "Median", "Standard Deviation"],
+                            "Current Dataset": [
+                                len(current_values),
+                                current_values.mean(),
+                                current_values.median(),
+                                current_values.std()
+                            ],
+                            "Second Dataset": [
+                                len(comparison_values),
+                                comparison_values.mean(),
+                                comparison_values.median(),
+                                comparison_values.std()
+                            ]
+                        })
+                        st.dataframe(
+                            numeric_comparison.round(3),
+                            hide_index=True,
+                            width="stretch"
+                        )
+
+                        if not current_values.empty and not comparison_values.empty:
+                            combined_values = pd.DataFrame({
+                                "Current Dataset": current_values.describe(),
+                                "Second Dataset": comparison_values.describe()
+                            })
+                            st.bar_chart(
+                                combined_values.loc[
+                                    ["mean", "50%", "std"],
+                                    ["Current Dataset", "Second Dataset"]
+                                ]
+                            )
+                    else:
+                        st.info("No shared numerical columns with compatible data types.")
+
+                    if categorical_shared:
+                        st.subheader("Categorical Distribution Comparison")
+                        drift_category_column = st.selectbox(
+                            "Select a shared categorical column",
+                            categorical_shared,
+                            key="drift_categorical_column"
+                        )
+                        current_counts = (
+                            df[drift_category_column].fillna("Missing")
+                            .astype(str).value_counts(normalize=True) * 100
+                        )
+                        comparison_counts = (
+                            drift_df[drift_category_column].fillna("Missing")
+                            .astype(str).value_counts(normalize=True) * 100
+                        )
+                        category_distribution = pd.concat(
+                            [
+                                current_counts.rename("Current Dataset (%)"),
+                                comparison_counts.rename("Second Dataset (%)")
+                            ],
+                            axis=1
+                        ).fillna(0)
+                        category_distribution["Absolute Difference (pp)"] = (
+                            category_distribution["Current Dataset (%)"]
+                            - category_distribution["Second Dataset (%)"]
+                        ).abs()
+                        total_variation = (
+                            category_distribution["Absolute Difference (pp)"].sum() / 2
+                        )
+
+                        st.metric(
+                            "Categorical Distribution Difference",
+                            f"{total_variation:.2f} percentage points"
+                        )
+                        st.dataframe(
+                            category_distribution.sort_values(
+                                "Absolute Difference (pp)", ascending=False
+                            ).round(2).head(30),
+                            width="stretch"
+                        )
+                        st.bar_chart(
+                            category_distribution[
+                                ["Current Dataset (%)", "Second Dataset (%)"]
+                            ].head(15)
+                        )
+                        st.download_button(
+                            "Download Categorical Distribution Comparison",
+                            category_distribution.reset_index().rename(
+                                columns={"index": "Category"}
+                            ).to_csv(index=False).encode("utf-8"),
+                            "categorical_distribution_comparison.csv",
+                            "text/csv",
+                            key="download_categorical_distribution_comparison"
+                        )
+                    else:
+                        st.info(
+                            "No shared categorical columns with compatible data types."
+                        )
+
+                    if not shared_columns:
+                        st.warning("The two datasets do not have any shared column names.")
+
+            except (pd.errors.EmptyDataError, pd.errors.ParserError, UnicodeError) as error:
+                st.error(f"Could not read the distribution comparison CSV: {error}")
+            except Exception as error:
+                st.error(f"Distribution comparison could not be completed: {error}")
+        else:
+            st.info("Upload a second CSV file to compare its column distributions.")
+
     st.divider()
     st.success("Dataset analysis finished.")
 
