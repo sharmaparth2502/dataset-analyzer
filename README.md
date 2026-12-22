@@ -11,19 +11,18 @@ A Streamlit-based application for exploring, analyzing, visualizing, cleaning, c
 - Duplicate row checks, selected-column duplicate checks, and duplicate-column detection
 - Data validation checks and categorical allowed-value validation
 - Dataset schema export and column completeness reporting
+- Pairwise missingness relationship analysis
 
 ### Analysis and visualization
 - Numerical and categorical visualizations, box plots, and scatter plots
 - Pairwise and direct numerical comparisons
 - Correlation analysis, heatmaps, and correlation-pair ranking
+- Categorical association strength using Cramer's V
 - Frequency distributions, pivot tables, grouped summaries, and multi-column grouping
 - Categorical cross-tabulation and group-wise summary comparison
-- Numerical percentile summaries, binning, rolling statistics, and cumulative statistics
+- Numerical percentile summaries, robust statistics, binning, rolling statistics, and cumulative statistics
 - Date/time analysis, date feature extraction, date-range filtering, date differences, and date-gap analysis
-- Text-column analysis, text feature extraction, and regular-expression pattern search
-- Period-over-period numerical analysis with absolute and percentage changes
-- Category contribution analysis with cumulative contribution percentages
-- Numerical transformations including square, square root, natural logarithm, absolute value, and reciprocal
+- Text-column analysis and text feature extraction
 
 ### Filtering and data preparation
 - Dataset filtering and advanced multi-condition filtering
@@ -41,8 +40,12 @@ A Streamlit-based application for exploring, analyzing, visualizing, cleaning, c
 ### Dataset comparison and export
 - Dataset overview and schema comparison
 - Row-level comparison between two CSV files
-- Numerical and categorical distribution comparison between two datasets
+- Period-over-period numerical analysis
+- Category contribution (Pareto) analysis
+- Numerical data transformations
+- Dataset distribution shift comparison
 - Dataset merge and join
+- Automatic data dictionary generation
 - Selective dataset export and downloadable reports/results
 
 ## Getting Started
