@@ -4463,6 +4463,60 @@ if uploaded_file is not None:
         else:
             st.info("Upload a second CSV file to compare its column distributions.")
 
+    # Pairwise Missingness Relationship Analysis
+    with st.expander("Pairwise Missingness Relationship Analysis"):
+        st.write(
+            "Identify columns whose missing values tend to occur in the same rows."
+        )
+        missing_candidate_columns = st.multiselect(
+            "Select columns to compare for missingness",
+            df.columns.tolist(),
+            default=df.columns.tolist()[:min(10, len(df.columns))],
+            key="pair_missing_columns"
+        )
+        if len(missing_candidate_columns) >= 2:
+            missing_masks = df[missing_candidate_columns].isna()
+            pair_results = []
+            for first_index in range(len(missing_candidate_columns)):
+                for second_index in range(first_index + 1, len(missing_candidate_columns)):
+                    first_name = missing_candidate_columns[first_index]
+                    second_name = missing_candidate_columns[second_index]
+                    first_missing = missing_masks[first_name]
+                    second_missing = missing_masks[second_name]
+                    both_missing = int((first_missing & second_missing).sum())
+                    either_missing = int((first_missing | second_missing).sum())
+                    first_count = int(first_missing.sum())
+                    second_count = int(second_missing.sum())
+                    expected = (first_count * second_count) / len(df) if len(df) else 0
+                    lift = both_missing / expected if expected else 0.0
+                    jaccard = both_missing / either_missing if either_missing else 0.0
+                    pair_results.append({
+                        "First Column": first_name,
+                        "Second Column": second_name,
+                        "First Missing": first_count,
+                        "Second Missing": second_count,
+                        "Both Missing": both_missing,
+                        "Jaccard Similarity": round(jaccard, 3),
+                        "Co-missingness Lift": round(lift, 3)
+                    })
+            pair_missing_df = pd.DataFrame(pair_results).sort_values(
+                ["Both Missing", "Co-missingness Lift"], ascending=False
+            )
+            st.dataframe(pair_missing_df, hide_index=True, width="stretch")
+            st.download_button(
+                "Download Pairwise Missingness Report",
+                pair_missing_df.to_csv(index=False).encode("utf-8"),
+                "pairwise_missingness_report.csv",
+                "text/csv",
+                key="download_pairwise_missingness"
+            )
+            st.caption(
+                "Lift above 1 means the two columns are missing together more often "
+                "than expected if their missingness patterns were independent."
+            )
+        else:
+            st.info("Select at least two columns to compare missingness patterns.")
+
     st.divider()
     st.success("Dataset analysis finished.")
 
