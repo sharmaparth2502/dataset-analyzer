@@ -4656,6 +4656,61 @@ if uploaded_file is not None:
         else:
             st.info("No numerical columns are available.")
 
+    # Data Dictionary Generator
+    with st.expander("Data Dictionary Generator"):
+        st.write(
+            "Create a compact reference describing each column, its data type, "
+            "completeness, distinct values and representative examples."
+        )
+        dictionary_rows = []
+        for column in df.columns:
+            series = df[column]
+            non_missing = series.dropna()
+            dtype_name = str(series.dtype)
+            if pd.api.types.is_datetime64_any_dtype(series):
+                suggested_role = "Date/time"
+            elif pd.api.types.is_numeric_dtype(series):
+                suggested_role = "Numerical measure or identifier"
+            elif series.nunique(dropna=True) <= 20:
+                suggested_role = "Category or label"
+            else:
+                suggested_role = "Text or high-cardinality category"
+            examples = non_missing.astype(str).drop_duplicates().head(3).tolist()
+            if pd.api.types.is_numeric_dtype(series) and not non_missing.empty:
+                description = (
+                    f"Numeric field ranging from {non_missing.min()} to {non_missing.max()}."
+                )
+            elif pd.api.types.is_datetime64_any_dtype(series) and not non_missing.empty:
+                description = (
+                    f"Date/time field from {non_missing.min()} to {non_missing.max()}."
+                )
+            else:
+                description = f"{suggested_role} field."
+            dictionary_rows.append({
+                "Column": str(column),
+                "Data Type": dtype_name,
+                "Suggested Role": suggested_role,
+                "Description": description,
+                "Non-missing Values": int(series.notna().sum()),
+                "Missing Values": int(series.isna().sum()),
+                "Missing Percentage": round(float(series.isna().mean() * 100), 2),
+                "Distinct Values": int(series.nunique(dropna=True)),
+                "Example Values": " | ".join(examples)
+            })
+        data_dictionary_df = pd.DataFrame(dictionary_rows)
+        st.dataframe(data_dictionary_df, hide_index=True, width="stretch")
+        st.download_button(
+            "Download Data Dictionary",
+            data_dictionary_df.to_csv(index=False).encode("utf-8"),
+            "dataset_data_dictionary.csv",
+            "text/csv",
+            key="download_data_dictionary"
+        )
+        st.caption(
+            "Suggested roles and descriptions are automatically inferred from the "
+            "uploaded data; review them before using the dictionary as formal documentation."
+        )
+
     st.divider()
     st.success("Dataset analysis finished.")
 
