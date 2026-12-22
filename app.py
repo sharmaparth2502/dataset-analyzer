@@ -4597,6 +4597,65 @@ if uploaded_file is not None:
         else:
             st.info("At least two categorical columns are required.")
 
+    # Robust Numerical Statistics
+    with st.expander("Robust Numerical Statistics"):
+        st.write(
+            "Compare conventional statistics with robust measures that are less "
+            "sensitive to unusually large or small values."
+        )
+        if numerical_columns:
+            robust_columns = st.multiselect(
+                "Select numerical columns",
+                numerical_columns,
+                default=numerical_columns[:min(5, len(numerical_columns))],
+                key="robust_statistics_columns"
+            )
+            if robust_columns:
+                robust_rows = []
+                for column in robust_columns:
+                    values = df[column].dropna().astype(float)
+                    if values.empty:
+                        continue
+                    median_value = float(values.median())
+                    mad_value = float((values - median_value).abs().median())
+                    lower_trim = values.quantile(0.10)
+                    upper_trim = values.quantile(0.90)
+                    trimmed_values = values[(values >= lower_trim) & (values <= upper_trim)]
+                    mean_value = float(values.mean())
+                    std_value = float(values.std()) if len(values) > 1 else 0.0
+                    robust_rows.append({
+                        "Column": column,
+                        "Valid Values": len(values),
+                        "Mean": round(mean_value, 3),
+                        "Median": round(median_value, 3),
+                        "Standard Deviation": round(std_value, 3),
+                        "Median Absolute Deviation": round(mad_value, 3),
+                        "IQR": round(float(values.quantile(0.75) - values.quantile(0.25)), 3),
+                        "10%-Trimmed Mean": round(float(trimmed_values.mean()), 3),
+                        "Skewness": round(float(values.skew()), 3) if len(values) > 2 else None,
+                        "Excess Kurtosis": round(float(values.kurt()), 3) if len(values) > 3 else None
+                    })
+                if robust_rows:
+                    robust_df = pd.DataFrame(robust_rows)
+                    st.dataframe(robust_df, hide_index=True, width="stretch")
+                    st.download_button(
+                        "Download Robust Statistics Report",
+                        robust_df.to_csv(index=False).encode("utf-8"),
+                        "robust_numerical_statistics.csv",
+                        "text/csv",
+                        key="download_robust_statistics"
+                    )
+                    st.caption(
+                        "The 10%-trimmed mean excludes values below the 10th percentile "
+                        "and above the 90th percentile. MAD is the median absolute deviation."
+                    )
+                else:
+                    st.info("No valid numerical values were found in the selected columns.")
+            else:
+                st.info("Select at least one numerical column.")
+        else:
+            st.info("No numerical columns are available.")
+
     st.divider()
     st.success("Dataset analysis finished.")
 
