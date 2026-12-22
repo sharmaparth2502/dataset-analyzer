@@ -4517,6 +4517,86 @@ if uploaded_file is not None:
         else:
             st.info("Select at least two columns to compare missingness patterns.")
 
+    # Categorical Association Strength
+    with st.expander("Categorical Association Strength"):
+        st.write(
+            "Measure the strength of association between categorical column pairs "
+            "using Cramer's V. This measures association, not causation."
+        )
+        if len(categorical_columns) >= 2:
+            association_columns = st.multiselect(
+                "Select categorical columns",
+                categorical_columns,
+                default=categorical_columns[:min(6, len(categorical_columns))],
+                key="categorical_association_columns"
+            )
+            category_cap = st.slider(
+                "Maximum categories per column",
+                min_value=2,
+                max_value=30,
+                value=10,
+                key="categorical_association_cap"
+            )
+            if len(association_columns) >= 2:
+                association_results = []
+                for first_index in range(len(association_columns)):
+                    for second_index in range(first_index + 1, len(association_columns)):
+                        first_name = association_columns[first_index]
+                        second_name = association_columns[second_index]
+                        pair_data = df[[first_name, second_name]].dropna().copy()
+                        if pair_data.empty:
+                            continue
+                        first_top = pair_data[first_name].value_counts().head(category_cap).index
+                        second_top = pair_data[second_name].value_counts().head(category_cap).index
+                        pair_data = pair_data[
+                            pair_data[first_name].isin(first_top)
+                            & pair_data[second_name].isin(second_top)
+                        ]
+                        if pair_data[first_name].nunique() < 2 or pair_data[second_name].nunique() < 2:
+                            continue
+                        contingency = pd.crosstab(pair_data[first_name], pair_data[second_name])
+                        observed = contingency.to_numpy(dtype=float)
+                        total = observed.sum()
+                        if total == 0:
+                            continue
+                        expected = (
+                            observed.sum(axis=1, keepdims=True)
+                            @ observed.sum(axis=0, keepdims=True)
+                        ) / total
+                        valid = expected > 0
+                        chi_square = float((((observed - expected) ** 2)[valid] / expected[valid]).sum())
+                        rows_count, columns_count = observed.shape
+                        denominator = total * min(rows_count - 1, columns_count - 1)
+                        cramers_v = math.sqrt(chi_square / denominator) if denominator > 0 else 0.0
+                        association_results.append({
+                            "First Column": first_name,
+                            "Second Column": second_name,
+                            "Records Compared": int(total),
+                            "Cramer's V": round(cramers_v, 3)
+                        })
+                if association_results:
+                    association_df = pd.DataFrame(association_results).sort_values(
+                        "Cramer's V", ascending=False
+                    )
+                    st.dataframe(association_df, hide_index=True, width="stretch")
+                    association_df["Column Pair"] = (
+                        association_df["First Column"] + " × " + association_df["Second Column"]
+                    )
+                    st.bar_chart(association_df.set_index("Column Pair")["Cramer's V"])
+                    st.download_button(
+                        "Download Categorical Association Report",
+                        association_df.drop(columns=["Column Pair"]).to_csv(index=False).encode("utf-8"),
+                        "categorical_association_report.csv",
+                        "text/csv",
+                        key="download_categorical_association"
+                    )
+                else:
+                    st.info("No usable categorical pairs were found with the selected settings.")
+            else:
+                st.info("Select at least two categorical columns.")
+        else:
+            st.info("At least two categorical columns are required.")
+
     st.divider()
     st.success("Dataset analysis finished.")
 
