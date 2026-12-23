@@ -4711,6 +4711,83 @@ if uploaded_file is not None:
             "uploaded data; review them before using the dictionary as formal documentation."
         )
 
+
+    # Outlier Detection Method Comparison
+    with st.expander("Outlier Detection Method Comparison"):
+        st.write(
+            "Compare IQR, Z-score and Modified Z-score methods on the same "
+            "numerical columns. Results are indicators for review, not automatic errors."
+        )
+        if numerical_columns:
+            method_columns = st.multiselect(
+                "Select numerical columns to compare",
+                numerical_columns,
+                default=numerical_columns[:min(5, len(numerical_columns))],
+                key="outlier_method_comparison_columns"
+            )
+            z_threshold = st.slider(
+                "Z-score threshold",
+                min_value=1.5, max_value=4.0, value=3.0, step=0.1,
+                key="outlier_method_z_threshold"
+            )
+            modified_threshold = st.slider(
+                "Modified Z-score threshold",
+                min_value=2.0, max_value=5.0, value=3.5, step=0.1,
+                key="outlier_method_modified_threshold"
+            )
+            iqr_factor = st.slider(
+                "IQR multiplier",
+                min_value=1.0, max_value=3.0, value=1.5, step=0.1,
+                key="outlier_method_iqr_factor"
+            )
+            if method_columns:
+                method_rows = []
+                for column in method_columns:
+                    values = df[column].dropna().astype(float)
+                    if values.empty:
+                        continue
+                    q1, q3 = values.quantile([0.25, 0.75])
+                    iqr = q3 - q1
+                    iqr_mask = (values < q1 - iqr_factor * iqr) | (values > q3 + iqr_factor * iqr)
+                    std = values.std()
+                    if len(values) > 1 and pd.notna(std) and std > 0:
+                        z_mask = ((values - values.mean()).abs() / std) > z_threshold
+                    else:
+                        z_mask = pd.Series(False, index=values.index)
+                    median = values.median()
+                    mad = (values - median).abs().median()
+                    if pd.notna(mad) and mad > 0:
+                        modified_scores = 0.6745 * (values - median).abs() / mad
+                        modified_mask = modified_scores > modified_threshold
+                    else:
+                        modified_mask = pd.Series(False, index=values.index)
+                    method_rows.append({
+                        "Column": column,
+                        "Valid Values": len(values),
+                        "IQR Outliers": int(iqr_mask.sum()),
+                        "Z-score Outliers": int(z_mask.sum()),
+                        "Modified Z-score Outliers": int(modified_mask.sum())
+                    })
+                if method_rows:
+                    method_df = pd.DataFrame(method_rows)
+                    st.dataframe(method_df, hide_index=True, width="stretch")
+                    st.bar_chart(method_df.set_index("Column")[[
+                        "IQR Outliers", "Z-score Outliers", "Modified Z-score Outliers"
+                    ]])
+                    st.download_button(
+                        "Download Outlier Method Comparison",
+                        method_df.to_csv(index=False).encode("utf-8"),
+                        "outlier_method_comparison.csv",
+                        "text/csv",
+                        key="download_outlier_method_comparison"
+                    )
+                else:
+                    st.info("No valid numerical values were found in the selected columns.")
+            else:
+                st.info("Select at least one numerical column.")
+        else:
+            st.info("No numerical columns are available.")
+
     st.divider()
     st.success("Dataset analysis finished.")
 
