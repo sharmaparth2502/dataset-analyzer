@@ -4864,6 +4864,70 @@ if uploaded_file is not None:
             key="download_target_variable_summary"
         )
 
+
+    # Machine Learning Readiness Audit
+    with st.expander("Machine Learning Readiness Audit"):
+        st.write(
+            "Review common dataset issues before model development. The checks are "
+            "heuristics and should be interpreted in the context of your task."
+        )
+        audit_rows = []
+        for column in df.columns:
+            series = df[column]
+            non_missing = series.dropna()
+            unique_count = int(series.nunique(dropna=True))
+            unique_ratio = unique_count / max(len(non_missing), 1)
+            name_lower = str(column).strip().lower()
+            id_name_hint = any(token in name_lower for token in [
+                "id", "identifier", "uuid", "key", "record_no", "record_number"
+            ])
+            likely_identifier = (
+                id_name_hint or (
+                    len(non_missing) > 0 and unique_ratio >= 0.95
+                    and unique_count > 20
+                )
+            )
+            constant_column = unique_count <= 1
+            missing_pct = float(series.isna().mean() * 100)
+            flags = []
+            if missing_pct > 0:
+                flags.append("Missing values")
+            if constant_column:
+                flags.append("Constant or empty")
+            if likely_identifier:
+                flags.append("Possible identifier")
+            if pd.api.types.is_object_dtype(series) and unique_count > 50:
+                flags.append("High-cardinality text/category")
+            audit_rows.append({
+                "Column": str(column),
+                "Data Type": str(series.dtype),
+                "Missing (%)": round(missing_pct, 2),
+                "Distinct Values": unique_count,
+                "Distinct / Filled Ratio": round(unique_ratio, 3),
+                "Potential Identifier": "Yes" if likely_identifier else "No",
+                "Review Flags": ", ".join(flags) if flags else "No common issue detected"
+            })
+        audit_df = pd.DataFrame(audit_rows)
+        flagged_count = int(
+            audit_df["Review Flags"].ne("No common issue detected").sum()
+        )
+        metric1, metric2, metric3 = st.columns(3)
+        metric1.metric("Columns Reviewed", len(df.columns))
+        metric2.metric("Columns with Review Flags", flagged_count)
+        metric3.metric("Duplicate Rows", int(df.duplicated().sum()))
+        st.dataframe(audit_df, hide_index=True, width="stretch")
+        st.download_button(
+            "Download ML Readiness Audit",
+            audit_df.to_csv(index=False).encode("utf-8"),
+            "machine_learning_readiness_audit.csv",
+            "text/csv",
+            key="download_ml_readiness_audit"
+        )
+        st.caption(
+            "A high-uniqueness column is not automatically an identifier, and a "
+            "flagged column is not automatically unsuitable. Review each finding."
+        )
+
     st.divider()
     st.success("Dataset analysis finished.")
 
