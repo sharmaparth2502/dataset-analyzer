@@ -4788,6 +4788,82 @@ if uploaded_file is not None:
         else:
             st.info("No numerical columns are available.")
 
+
+    # Target Variable Analysis
+    with st.expander("Target Variable Analysis"):
+        st.write(
+            "Inspect a proposed target column before building a predictive model. "
+            "This is a descriptive check and does not train a model."
+        )
+        target_column = st.selectbox(
+            "Choose the target variable",
+            df.columns.tolist(),
+            key="target_variable_analysis_column"
+        )
+        target_series = df[target_column]
+        target_missing = int(target_series.isna().sum())
+        target_unique = int(target_series.nunique(dropna=True))
+        target_metrics = st.columns(4)
+        target_metrics[0].metric("Total Rows", len(df))
+        target_metrics[1].metric("Missing Target Values", target_missing)
+        target_metrics[2].metric("Distinct Values", target_unique)
+        target_metrics[3].metric("Missing (%)", f"{target_series.isna().mean() * 100:.1f}%")
+
+        if pd.api.types.is_numeric_dtype(target_series):
+            valid_target = target_series.dropna()
+            if not valid_target.empty:
+                target_summary = valid_target.describe().to_frame("Value").round(3)
+                st.subheader("Numerical Target Summary")
+                st.dataframe(target_summary, width="stretch")
+                fig, ax = plt.subplots(figsize=(chart_width, chart_height))
+                ax.hist(valid_target, bins=min(30, max(5, int(valid_target.nunique()))))
+                ax.set_title(f"Distribution of {target_column}")
+                ax.set_xlabel(target_column)
+                ax.set_ylabel("Frequency")
+                if show_grid:
+                    ax.grid(axis="y", linestyle="--", alpha=0.4)
+                fig.tight_layout()
+                st.pyplot(fig)
+                plt.close(fig)
+                if valid_target.nunique() <= 20:
+                    st.subheader("Value Frequency")
+                    st.dataframe(
+                        valid_target.value_counts().sort_index().rename_axis("Value")
+                        .reset_index(name="Count"),
+                        hide_index=True, width="stretch"
+                    )
+            else:
+                st.info("The selected target column contains no valid numerical values.")
+        else:
+            target_counts = (
+                target_series.fillna("Missing").astype(str)
+                .value_counts().rename_axis("Class").reset_index(name="Count")
+            )
+            target_counts["Percentage"] = (
+                target_counts["Count"] / len(df) * 100
+            ).round(2)
+            st.subheader("Class Distribution")
+            st.dataframe(target_counts, hide_index=True, width="stretch")
+            st.bar_chart(target_counts.set_index("Class")["Count"])
+            non_missing_counts = target_series.dropna().value_counts()
+            if len(non_missing_counts) >= 2 and non_missing_counts.min() > 0:
+                imbalance_ratio = non_missing_counts.max() / non_missing_counts.min()
+                st.metric("Largest-to-smallest class ratio", f"{imbalance_ratio:.2f}:1")
+                if imbalance_ratio >= 3:
+                    st.warning(
+                        "The target classes are unevenly represented. Consider "
+                        "stratified evaluation and suitable class-aware metrics."
+                    )
+        st.download_button(
+            "Download Target Variable Summary",
+            (target_counts if not pd.api.types.is_numeric_dtype(target_series)
+             else target_series.describe().rename_axis("Metric").reset_index(name="Value"))
+            .to_csv(index=False).encode("utf-8"),
+            "target_variable_summary.csv",
+            "text/csv",
+            key="download_target_variable_summary"
+        )
+
     st.divider()
     st.success("Dataset analysis finished.")
 
