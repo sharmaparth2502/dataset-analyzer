@@ -4928,6 +4928,65 @@ if uploaded_file is not None:
             "flagged column is not automatically unsuitable. Review each finding."
         )
 
+
+    # Time Series Lag Feature Generator
+    with st.expander("Time Series Lag Feature Generator"):
+        st.write(
+            "Create lagged versions of numerical columns using the current row order. "
+            "Sort the dataset chronologically before generating lags when appropriate."
+        )
+        if numerical_columns and len(df) >= 2:
+            lag_columns = st.multiselect(
+                "Select numerical columns",
+                numerical_columns,
+                default=numerical_columns[:min(2, len(numerical_columns))],
+                key="lag_feature_columns"
+            )
+            lag_values = st.multiselect(
+                "Lag periods (number of rows)",
+                list(range(1, min(len(df), 31))),
+                default=[1, 2] if len(df) > 2 else [1],
+                key="lag_feature_periods"
+            )
+            lag_prefix = st.text_input(
+                "Generated column suffix",
+                value="_lag",
+                key="lag_feature_suffix"
+            )
+            if lag_columns and lag_values:
+                lagged_df = df.copy()
+                generated_columns = []
+                conflicts = []
+                for column in lag_columns:
+                    for period in sorted(lag_values):
+                        new_name = f"{column}{lag_prefix}{period}"
+                        if new_name in lagged_df.columns:
+                            conflicts.append(new_name)
+                        else:
+                            lagged_df[new_name] = df[column].shift(int(period))
+                            generated_columns.append(new_name)
+                if conflicts:
+                    st.warning(
+                        "Some output names already exist and were skipped: "
+                        + ", ".join(conflicts)
+                    )
+                if generated_columns:
+                    st.metric("Lag features created", len(generated_columns))
+                    st.dataframe(lagged_df.head(50), width="stretch")
+                    st.download_button(
+                        "Download Dataset with Lag Features",
+                        lagged_df.to_csv(index=False).encode("utf-8"),
+                        "dataset_with_lag_features.csv",
+                        "text/csv",
+                        key="download_lag_features"
+                    )
+                else:
+                    st.info("No new lag features were created. Check column names and settings.")
+            else:
+                st.info("Select at least one numerical column and one lag period.")
+        else:
+            st.info("Lag feature generation requires a numerical column and at least two rows.")
+
     st.divider()
     st.success("Dataset analysis finished.")
 
