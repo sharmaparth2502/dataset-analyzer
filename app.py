@@ -5085,6 +5085,53 @@ if uploaded_file is not None:
         else:
             st.info("This analysis requires at least one categorical and one numerical column.")
 
+    # Numerical Trend Analysis
+    with st.expander("Numerical Trend Analysis"):
+        st.write("Fit a simple linear trend to a numerical column using row order or a date/time column.")
+        if numerical_columns and len(df) >= 3:
+            trend_column = st.selectbox("Numerical column", numerical_columns, key="trend_numeric_column")
+            date_candidates = [c for c in df.columns if "date" in str(c).lower() or "time" in str(c).lower()]
+            trend_axis = st.radio("Trend x-axis", ["Current row order", "Date/time column"], horizontal=True, key="trend_axis")
+            if trend_axis == "Date/time column" and date_candidates:
+                trend_date_column = st.selectbox("Date/time column", date_candidates, key="trend_date_column")
+                parsed_dates = pd.to_datetime(df[trend_date_column], errors="coerce")
+                x_values = (parsed_dates - parsed_dates.min()).dt.total_seconds() / 86400
+                x_label = f"Days since first valid {trend_date_column}"
+            elif trend_axis == "Date/time column":
+                st.info("No column with 'date' or 'time' in its name was detected. Choose current row order or rename/convert a date column first.")
+                x_values = pd.Series(np.arange(len(df)), index=df.index, dtype=float)
+                x_label = "Row order"
+            else:
+                x_values = pd.Series(np.arange(len(df)), index=df.index, dtype=float)
+                x_label = "Row order"
+            trend_values = pd.to_numeric(df[trend_column], errors="coerce")
+            trend_frame = pd.DataFrame({"x": x_values, "y": trend_values}).replace([np.inf, -np.inf], np.nan).dropna()
+            if len(trend_frame) >= 3 and trend_frame["x"].nunique() >= 2:
+                slope, intercept = np.polyfit(trend_frame["x"].to_numpy(), trend_frame["y"].to_numpy(), 1)
+                predicted = slope * trend_frame["x"].to_numpy() + intercept
+                ss_total = float(((trend_frame["y"] - trend_frame["y"].mean()) ** 2).sum())
+                ss_residual = float(((trend_frame["y"].to_numpy() - predicted) ** 2).sum())
+                r_squared = 1 - ss_residual / ss_total if ss_total > 0 else np.nan
+                metric1, metric2, metric3 = st.columns(3)
+                metric1.metric("Trend slope", f"{slope:,.4f}")
+                metric2.metric("R-squared", f"{r_squared:.4f}" if np.isfinite(r_squared) else "Not defined")
+                metric3.metric("Observations used", len(trend_frame))
+                trend_frame = trend_frame.sort_values("x")
+                fig, ax = plt.subplots()
+                ax.scatter(trend_frame["x"], trend_frame["y"], alpha=0.6, label="Observed")
+                ax.plot(trend_frame["x"], slope * trend_frame["x"] + intercept, label="Linear trend")
+                ax.set_xlabel(x_label)
+                ax.set_ylabel(trend_column)
+                ax.set_title(f"Linear Trend: {trend_column}")
+                ax.legend()
+                st.pyplot(fig)
+                plt.close(fig)
+                st.caption("This is a descriptive linear fit, not a forecast or proof of causation.")
+            else:
+                st.info("At least three valid observations with two distinct x-axis values are required.")
+        else:
+            st.info("Trend analysis requires a numerical column and at least three rows.")
+
     st.divider()
     st.success("Dataset analysis finished.")
 
