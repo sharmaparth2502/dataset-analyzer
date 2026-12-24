@@ -5132,6 +5132,33 @@ if uploaded_file is not None:
         else:
             st.info("Trend analysis requires a numerical column and at least three rows.")
 
+    # Categorical Proportion Confidence Intervals
+    with st.expander("Categorical Proportion Confidence Intervals"):
+        st.write("Estimate the proportion of rows belonging to a selected category using a Wilson confidence interval.")
+        if categorical_columns and len(df) > 0:
+            proportion_column = st.selectbox("Categorical column", categorical_columns, key="proportion_ci_column")
+            proportion_series = df[proportion_column].astype("object").where(df[proportion_column].notna(), "(Missing)").astype(str)
+            proportion_options = proportion_series.value_counts(dropna=False).index.tolist()
+            selected_category = st.selectbox("Category", proportion_options, key="proportion_ci_category")
+            proportion_confidence = st.selectbox("Confidence level", [90, 95, 99], index=1, key="proportion_ci_confidence")
+            successes = int((proportion_series == selected_category).sum())
+            total = int(len(proportion_series))
+            proportion = successes / total
+            z_values = {90: 1.6448536269514722, 95: 1.959963984540054, 99: 2.5758293035489004}
+            z = z_values[proportion_confidence]
+            denominator = 1 + z**2 / total
+            center = (proportion + z**2 / (2 * total)) / denominator
+            margin = z * math.sqrt((proportion * (1 - proportion) / total) + (z**2 / (4 * total**2))) / denominator
+            lower_bound = max(0.0, center - margin)
+            upper_bound = min(1.0, center + margin)
+            metric1, metric2, metric3 = st.columns(3)
+            metric1.metric("Category count", f"{successes:,} / {total:,}")
+            metric2.metric("Observed proportion", f"{proportion:.2%}")
+            metric3.metric(f"{proportion_confidence}% Wilson interval", f"{lower_bound:.2%} – {upper_bound:.2%}")
+            st.caption("Missing values are treated as a separate '(Missing)' category. The interval describes sampling uncertainty under a binomial proportion model.")
+        else:
+            st.info("Proportion confidence intervals require a categorical column and at least one row.")
+
     st.divider()
     st.success("Dataset analysis finished.")
 
