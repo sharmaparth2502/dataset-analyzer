@@ -5039,6 +5039,52 @@ if uploaded_file is not None:
         else:
             st.info("Bootstrap confidence intervals require a numerical column.")
 
+    # Two-Group Statistical Comparison
+    with st.expander("Two-Group Statistical Comparison"):
+        st.write("Compare the mean of a numerical variable across two groups using a two-sided permutation test.")
+        if numerical_columns and categorical_columns:
+            group_column = st.selectbox("Grouping column", categorical_columns, key="two_group_category")
+            metric_column = st.selectbox("Numerical column", numerical_columns, key="two_group_metric")
+            comparison_data = df[[group_column, metric_column]].copy()
+            comparison_data[metric_column] = pd.to_numeric(comparison_data[metric_column], errors="coerce")
+            comparison_data[group_column] = comparison_data[group_column].astype("object").where(comparison_data[group_column].notna(), "(Missing)").astype(str)
+            group_options = comparison_data[group_column].value_counts().index.tolist()
+            if len(group_options) >= 2:
+                group1 = st.selectbox("First group", group_options, index=0, key="two_group_first")
+                group2 = st.selectbox("Second group", group_options, index=1, key="two_group_second")
+                permutations = st.number_input("Permutation iterations", min_value=500, max_value=10000, value=2000, step=500, key="two_group_iterations")
+                values1 = comparison_data.loc[comparison_data[group_column] == group1, metric_column].dropna().to_numpy(dtype=float)
+                values2 = comparison_data.loc[comparison_data[group_column] == group2, metric_column].dropna().to_numpy(dtype=float)
+                if group1 != group2 and len(values1) >= 2 and len(values2) >= 2:
+                    observed_difference = float(values1.mean() - values2.mean())
+                    combined = np.concatenate([values1, values2])
+                    n_first = len(values1)
+                    rng = np.random.default_rng(42)
+                    extreme = 0
+                    for _ in range(int(permutations)):
+                        shuffled = rng.permutation(combined)
+                        difference = shuffled[:n_first].mean() - shuffled[n_first:].mean()
+                        if abs(difference) >= abs(observed_difference):
+                            extreme += 1
+                    p_value = (extreme + 1) / (int(permutations) + 1)
+                    pooled_variance = (((len(values1) - 1) * values1.var(ddof=1)) + ((len(values2) - 1) * values2.var(ddof=1))) / (len(values1) + len(values2) - 2)
+                    cohens_d = observed_difference / np.sqrt(pooled_variance) if pooled_variance > 0 else np.nan
+                    metric1, metric2, metric3 = st.columns(3)
+                    metric1.metric(f"Mean: {group1}", f"{values1.mean():,.4f}")
+                    metric2.metric(f"Mean: {group2}", f"{values2.mean():,.4f}")
+                    metric3.metric("Mean difference", f"{observed_difference:,.4f}")
+                    st.write(f"Permutation-test p-value: **{p_value:.4f}**")
+                    st.write(f"Cohen's d: **{cohens_d:.4f}**" if np.isfinite(cohens_d) else "Cohen's d is undefined because both groups have no pooled variation.")
+                    st.caption(f"Valid observations: {len(values1)} in the first group and {len(values2)} in the second. The test is two-sided and uses {int(permutations):,} permutations.")
+                elif group1 == group2:
+                    st.warning("Choose two different groups.")
+                else:
+                    st.info("Each selected group needs at least two valid numerical observations.")
+            else:
+                st.info("The selected grouping column must contain at least two distinct groups.")
+        else:
+            st.info("This analysis requires at least one categorical and one numerical column.")
+
     st.divider()
     st.success("Dataset analysis finished.")
 
