@@ -3,6 +3,7 @@ import pandas as pd
 import matplotlib.pyplot as plt
 import re
 import math
+import numpy as np
 
 st.set_page_config(page_title="Dataset Analyzer", layout="wide")
 st.title("Dataset Analyzer")
@@ -4986,6 +4987,57 @@ if uploaded_file is not None:
                 st.info("Select at least one numerical column and one lag period.")
         else:
             st.info("Lag feature generation requires a numerical column and at least two rows.")
+
+    # Bootstrap Confidence Interval Estimator
+    with st.expander("Bootstrap Confidence Interval Estimator"):
+        st.write("Estimate a confidence interval for a numerical column using repeated sampling with replacement.")
+        if numerical_columns:
+            bootstrap_column = st.selectbox("Select numerical column", numerical_columns, key="bootstrap_ci_column")
+            bootstrap_statistic = st.selectbox("Statistic", ["Mean", "Median"], key="bootstrap_ci_statistic")
+            bootstrap_confidence = st.selectbox("Confidence level", [90, 95, 99], index=1, key="bootstrap_ci_confidence")
+            bootstrap_iterations = st.number_input("Bootstrap resamples", min_value=500, max_value=10000, value=2000, step=500, key="bootstrap_ci_iterations")
+            bootstrap_values = pd.to_numeric(df[bootstrap_column], errors="coerce").dropna().to_numpy(dtype=float)
+            if len(bootstrap_values) >= 2:
+                rng = np.random.default_rng(42)
+                bootstrap_estimates = np.empty(int(bootstrap_iterations), dtype=float)
+                batch_size = max(1, min(200, 1_000_000 // len(bootstrap_values)))
+                for batch_start in range(0, int(bootstrap_iterations), batch_size):
+                    batch_end = min(batch_start + batch_size, int(bootstrap_iterations))
+                    bootstrap_samples = rng.choice(
+                        bootstrap_values,
+                        size=(batch_end - batch_start, len(bootstrap_values)),
+                        replace=True
+                    )
+                    if bootstrap_statistic == "Mean":
+                        bootstrap_estimates[batch_start:batch_end] = bootstrap_samples.mean(axis=1)
+                    else:
+                        bootstrap_estimates[batch_start:batch_end] = np.median(bootstrap_samples, axis=1)
+                if bootstrap_statistic == "Mean":
+                    point_estimate = float(bootstrap_values.mean())
+                else:
+                    point_estimate = float(np.median(bootstrap_values))
+                tail = (100 - bootstrap_confidence) / 2
+                lower_ci, upper_ci = np.percentile(bootstrap_estimates, [tail, 100 - tail])
+                metric1, metric2, metric3 = st.columns(3)
+                metric1.metric(f"Sample {bootstrap_statistic.lower()}", f"{point_estimate:,.4f}")
+                metric2.metric("Lower bound", f"{lower_ci:,.4f}")
+                metric3.metric("Upper bound", f"{upper_ci:,.4f}")
+                st.caption(f"{bootstrap_confidence}% percentile bootstrap confidence interval from {int(bootstrap_iterations):,} resamples and {len(bootstrap_values):,} valid observations.")
+                fig, ax = plt.subplots()
+                ax.hist(bootstrap_estimates, bins=30, edgecolor="black")
+                ax.axvline(lower_ci, linestyle="--", label="Lower bound")
+                ax.axvline(upper_ci, linestyle="--", label="Upper bound")
+                ax.axvline(point_estimate, linestyle="-", label="Sample estimate")
+                ax.set_title("Bootstrap Sampling Distribution")
+                ax.set_xlabel(bootstrap_statistic)
+                ax.set_ylabel("Resample count")
+                ax.legend()
+                st.pyplot(fig)
+                plt.close(fig)
+            else:
+                st.info("At least two valid numerical observations are required.")
+        else:
+            st.info("Bootstrap confidence intervals require a numerical column.")
 
     st.divider()
     st.success("Dataset analysis finished.")
