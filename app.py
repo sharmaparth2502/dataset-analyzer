@@ -5459,6 +5459,121 @@ if uploaded_file is not None:
         else:
             st.info("Select a dataset with at least two numerical columns.")
 
+    # Numerical Distribution Shape Diagnostics
+    with st.expander("Numerical Distribution Shape Diagnostics"):
+        st.write(
+            "Review distribution shape using skewness, excess kurtosis, "
+            "quartiles and the Jarque-Bera normality diagnostic."
+        )
+        if numerical_columns:
+            shape_column = st.selectbox(
+                "Select a numerical column",
+                numerical_columns,
+                key="distribution_shape_column"
+            )
+            shape_values = pd.to_numeric(
+                df[shape_column], errors="coerce"
+            ).replace([np.inf, -np.inf], np.nan).dropna()
+            if len(shape_values) >= 8 and shape_values.nunique() > 1:
+                sample_size_shape = len(shape_values)
+                mean_shape = float(shape_values.mean())
+                std_shape = float(shape_values.std(ddof=1))
+                skew_shape = float(shape_values.skew())
+                excess_kurtosis = float(shape_values.kurt())
+                q1_shape = float(shape_values.quantile(0.25))
+                median_shape = float(shape_values.median())
+                q3_shape = float(shape_values.quantile(0.75))
+                iqr_shape = q3_shape - q1_shape
+                mad_shape = float((shape_values - median_shape).abs().median())
+                cv_shape = (
+                    std_shape / abs(mean_shape) * 100
+                    if mean_shape != 0 else np.nan
+                )
+                jb_statistic = (
+                    sample_size_shape / 6
+                ) * (
+                    skew_shape ** 2 + (excess_kurtosis ** 2) / 4
+                )
+                jb_p_value = float(np.exp(-jb_statistic / 2))
+                if abs(skew_shape) < 0.5:
+                    skew_label = "Approximately symmetric"
+                elif skew_shape >= 0.5:
+                    skew_label = "Right-skewed"
+                else:
+                    skew_label = "Left-skewed"
+
+                metrics_a, metrics_b, metrics_c = st.columns(3)
+                metrics_a.metric("Skewness", f"{skew_shape:.4f}")
+                metrics_b.metric("Excess kurtosis", f"{excess_kurtosis:.4f}")
+                metrics_c.metric("Coefficient of variation", f"{cv_shape:.2f}%" if np.isfinite(cv_shape) else "Not defined")
+                st.write(f"**Shape indication:** {skew_label}")
+                st.write(
+                    f"**Jarque-Bera statistic:** {jb_statistic:.4f}  |  "
+                    f"**Approximate p-value:** {jb_p_value:.6g}"
+                )
+                if jb_p_value < 0.05:
+                    st.warning(
+                        "The Jarque-Bera diagnostic indicates a departure "
+                        "from normality at the 5% level."
+                    )
+                else:
+                    st.info(
+                        "The Jarque-Bera diagnostic does not indicate a "
+                        "departure from normality at the 5% level."
+                    )
+
+                shape_summary = pd.DataFrame({
+                    "Metric": [
+                        "Valid observations", "Mean", "Standard deviation",
+                        "Minimum", "First quartile", "Median", "Third quartile",
+                        "Maximum", "Interquartile range", "Median absolute deviation",
+                        "Skewness", "Excess kurtosis", "Coefficient of variation (%)",
+                        "Jarque-Bera statistic", "Jarque-Bera approximate p-value"
+                    ],
+                    "Value": [
+                        sample_size_shape, mean_shape, std_shape,
+                        float(shape_values.min()), q1_shape, median_shape,
+                        q3_shape, float(shape_values.max()), iqr_shape,
+                        mad_shape, skew_shape, excess_kurtosis,
+                        cv_shape, jb_statistic, jb_p_value
+                    ]
+                })
+                st.dataframe(shape_summary, width="stretch")
+
+                fig, ax = plt.subplots(figsize=(chart_width, chart_height))
+                ax.hist(shape_values, bins=min(40, max(10, int(np.sqrt(sample_size_shape)))))
+                ax.axvline(mean_shape, linestyle="--", label="Mean")
+                ax.axvline(median_shape, linestyle=":", label="Median")
+                ax.set_title(f"Distribution Shape: {shape_column}")
+                ax.set_xlabel(shape_column)
+                ax.set_ylabel("Frequency")
+                if show_grid:
+                    ax.grid(axis="y", linestyle="--", alpha=0.4)
+                ax.legend()
+                fig.tight_layout()
+                st.pyplot(fig)
+                plt.close(fig)
+
+                st.download_button(
+                    "Download Distribution Diagnostics",
+                    shape_summary.to_csv(index=False).encode("utf-8"),
+                    "numerical_distribution_diagnostics.csv",
+                    "text/csv",
+                    key="download_numerical_distribution_diagnostics"
+                )
+                st.caption(
+                    "The Jarque-Bera p-value uses the large-sample chi-square "
+                    "approximation with two degrees of freedom. With very large "
+                    "datasets, small departures can become statistically significant; "
+                    "interpret the result alongside the histogram and sample size."
+                )
+            elif len(shape_values) < 8:
+                st.info("At least eight valid numerical observations are required.")
+            else:
+                st.info("The selected column must contain more than one distinct value.")
+        else:
+            st.info("Distribution diagnostics require a numerical column.")
+
     st.divider()
     st.success("Dataset analysis finished.")
 
