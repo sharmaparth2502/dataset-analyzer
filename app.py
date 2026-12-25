@@ -5355,6 +5355,110 @@ if uploaded_file is not None:
                 "and one numerical column."
             )
 
+    # Permutation Test for Numerical Correlation
+    with st.expander("Permutation Test for Numerical Correlation"):
+        st.write(
+            "Estimate whether the observed Pearson or Spearman correlation "
+            "is stronger than would commonly occur after randomly pairing values."
+        )
+        if len(numerical_columns) >= 2:
+            correlation_col1, correlation_col2 = st.columns(2)
+            with correlation_col1:
+                permutation_x = st.selectbox(
+                    "First numerical column",
+                    numerical_columns,
+                    key="correlation_permutation_x"
+                )
+            with correlation_col2:
+                permutation_y_options = [
+                    col for col in numerical_columns if col != permutation_x
+                ]
+                permutation_y = st.selectbox(
+                    "Second numerical column",
+                    permutation_y_options,
+                    key="correlation_permutation_y"
+                )
+            permutation_method = st.selectbox(
+                "Correlation method",
+                ["Pearson", "Spearman"],
+                key="correlation_permutation_method"
+            )
+            permutation_iterations = st.number_input(
+                "Permutation iterations",
+                min_value=500,
+                max_value=10000,
+                value=2000,
+                step=500,
+                key="correlation_permutation_iterations"
+            )
+
+            paired_correlation = df[[permutation_x, permutation_y]].apply(
+                pd.to_numeric, errors="coerce"
+            ).replace([np.inf, -np.inf], np.nan).dropna()
+            if permutation_method == "Spearman":
+                x_rank = paired_correlation[permutation_x].rank(method="average").to_numpy(dtype=float)
+                y_rank = paired_correlation[permutation_y].rank(method="average").to_numpy(dtype=float)
+            else:
+                x_rank = paired_correlation[permutation_x].to_numpy(dtype=float)
+                y_rank = paired_correlation[permutation_y].to_numpy(dtype=float)
+
+            if len(x_rank) >= 3 and np.std(x_rank) > 0 and np.std(y_rank) > 0:
+                observed_r = float(np.corrcoef(x_rank, y_rank)[0, 1])
+                rng = np.random.default_rng(42)
+                extreme_correlations = 0
+                for _ in range(int(permutation_iterations)):
+                    shuffled_y = rng.permutation(y_rank)
+                    permuted_r = float(np.corrcoef(x_rank, shuffled_y)[0, 1])
+                    if abs(permuted_r) >= abs(observed_r):
+                        extreme_correlations += 1
+                permutation_p = (
+                    extreme_correlations + 1
+                ) / (int(permutation_iterations) + 1)
+
+                metric1, metric2, metric3 = st.columns(3)
+                metric1.metric("Observed correlation", f"{observed_r:.4f}")
+                metric2.metric("Permutation p-value", f"{permutation_p:.4f}")
+                metric3.metric("Paired observations", f"{len(x_rank):,}")
+                if permutation_p < 0.05:
+                    st.success(
+                        "The observed correlation is statistically unusual "
+                        "under the random-pairing null model at the 5% level."
+                    )
+                else:
+                    st.info(
+                        "The test did not find strong evidence against the "
+                        "random-pairing null model at the 5% level."
+                    )
+                st.caption(
+                    f"{permutation_method} correlation; two-sided permutation "
+                    f"test with {int(permutation_iterations):,} iterations. "
+                    "A small p-value does not establish causation."
+                )
+                st.download_button(
+                    "Download Correlation Test Result",
+                    pd.DataFrame([{
+                        "First Column": permutation_x,
+                        "Second Column": permutation_y,
+                        "Method": permutation_method,
+                        "Correlation": observed_r,
+                        "Permutation P-value": permutation_p,
+                        "Observations": len(x_rank),
+                        "Permutations": int(permutation_iterations)
+                    }]).to_csv(index=False).encode("utf-8"),
+                    "correlation_permutation_test.csv",
+                    "text/csv",
+                    key="download_correlation_permutation_test"
+                )
+            elif len(x_rank) < 3:
+                st.info("At least three complete paired observations are required.")
+            else:
+                st.warning(
+                    "Correlation is undefined because at least one selected "
+                    "column has no variation in the paired observations."
+                )
+        else:
+            st.info("Select a dataset with at least two numerical columns.")
+
     st.divider()
     st.success("Dataset analysis finished.")
 
