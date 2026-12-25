@@ -19,12 +19,15 @@ A Streamlit-based CSV analysis application for exploring, analyzing, visualizing
 - Numerical and categorical charts, histograms, box plots, and scatter plots.
 - Pairwise numerical comparisons and correlation analysis with heatmaps.
 - Correlation-pair ranking and categorical association strength using Cramer's V.
+- Permutation-based significance testing for Pearson or Spearman numerical correlation.
 - Frequency distributions, cross-tabulations, pivot tables, grouped summaries, and multi-column grouping.
 - Numerical percentiles, robust statistics, rolling statistics, and cumulative statistics.
-- Outlier detection method comparison, outlier removal, IQR capping, and outlier indicator columns.
+- Numerical distribution shape diagnostics, including skewness, excess kurtosis, coefficient of variation, quartiles, median absolute deviation, and a Jarque-Bera diagnostic.
+- Outlier detection method comparison, group-wise outlier detection, outlier removal, IQR capping, and outlier indicator columns.
 - Bootstrap confidence interval estimation for numerical statistics.
-- Two-group statistical comparison using permutation testing and effect-size reporting.
+- Two-group statistical comparison with effect-size reporting.
 - Categorical proportion confidence intervals using the Wilson interval.
+- Categorical entropy and diversity analysis using Shannon entropy, normalized entropy, and effective category count.
 - Numerical trend analysis, including trend direction and fitted trend statistics.
 - Target variable analysis and machine-learning readiness audit.
 - Time-series lag feature generation.
@@ -73,7 +76,7 @@ cd dataset-analyzer
 **Windows PowerShell**
 ```powershell
 python -m venv venv
-.env\Scripts\Activate.ps1
+.\venv\Scripts\Activate.ps1
 ```
 
 **macOS / Linux**
@@ -119,6 +122,9 @@ dataset-analyzer/
 - The original uploaded dataset is not overwritten by analysis tools. Cleaning and transformation workflows create separate results for preview and download.
 - Some tools require suitable column types, such as numerical, categorical, text, or date/time columns.
 - Many analysis and transformation sections provide downloadable CSV outputs.
+- Group-wise outlier detection applies IQR thresholds separately within each category and skips groups below the configured minimum valid-value count.
+- Permutation-test results depend on the selected columns, correlation method, sample size, and number of permutations. Statistical significance does not establish causation.
+- Entropy describes how evenly category frequencies are distributed; it does not measure category quality. Missing values are treated as a separate category in that analysis.
 - For time-based analysis, verify that records are in the intended chronological order when a calculation uses the current row order.
 - Statistical results depend on the selected columns, available observations, and assumptions of each method. Interpret them in the context of the dataset.
 
