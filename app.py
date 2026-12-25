@@ -5159,6 +5159,82 @@ if uploaded_file is not None:
         else:
             st.info("Proportion confidence intervals require a categorical column and at least one row.")
 
+    # Categorical Entropy and Diversity Analysis
+    with st.expander("Categorical Entropy and Diversity Analysis"):
+        st.write(
+            "Measure how evenly values are distributed across categories. "
+            "Higher normalized entropy indicates a more even distribution."
+        )
+        if categorical_columns:
+            entropy_column = st.selectbox(
+                "Select a categorical column",
+                categorical_columns,
+                key="entropy_category_column"
+            )
+            entropy_values = (
+                df[entropy_column]
+                .astype("object")
+                .where(df[entropy_column].notna(), "(Missing)")
+                .astype(str)
+            )
+            entropy_counts = entropy_values.value_counts(dropna=False)
+            total_categories = int(entropy_counts.sum())
+            probabilities = entropy_counts / total_categories
+            shannon_entropy = float(
+                -(probabilities * np.log2(probabilities)).sum()
+            )
+            category_count = int(len(entropy_counts))
+            maximum_entropy = float(np.log2(category_count)) if category_count > 1 else 0.0
+            normalized_entropy = (
+                shannon_entropy / maximum_entropy
+                if maximum_entropy > 0 else 0.0
+            )
+            effective_categories = float(2 ** shannon_entropy)
+
+            metric1, metric2, metric3 = st.columns(3)
+            metric1.metric("Distinct categories", f"{category_count:,}")
+            metric2.metric("Shannon entropy", f"{shannon_entropy:.4f} bits")
+            metric3.metric("Normalized entropy", f"{normalized_entropy:.2%}")
+            st.metric(
+                "Effective number of equally common categories",
+                f"{effective_categories:.2f}"
+            )
+
+            entropy_table = entropy_counts.rename("Count").reset_index()
+            entropy_table.columns = ["Category", "Count"]
+            entropy_table["Percentage"] = (
+                entropy_table["Count"] / total_categories * 100
+            ).round(2)
+            entropy_table["Probability"] = (
+                entropy_table["Count"] / total_categories
+            ).round(4)
+            st.subheader("Category Distribution")
+            st.dataframe(entropy_table, width="stretch")
+            fig, ax = plt.subplots(figsize=(chart_width, chart_height))
+            top_entropy = entropy_table.head(20).sort_values("Count")
+            ax.barh(top_entropy["Category"].astype(str), top_entropy["Count"])
+            ax.set_xlabel("Count")
+            ax.set_ylabel(entropy_column)
+            ax.set_title("Category Frequency")
+            if show_grid:
+                ax.grid(axis="x", linestyle="--", alpha=0.4)
+            fig.tight_layout()
+            st.pyplot(fig)
+            plt.close(fig)
+            st.download_button(
+                "Download Category Diversity Report",
+                entropy_table.to_csv(index=False).encode("utf-8"),
+                "categorical_entropy_report.csv",
+                "text/csv",
+                key="download_categorical_entropy_report"
+            )
+            st.caption(
+                "Entropy measures distribution evenness, not category quality. "
+                "Missing values are counted as a separate category."
+            )
+        else:
+            st.info("Categorical entropy analysis requires a categorical column.")
+
     st.divider()
     st.success("Dataset analysis finished.")
 
