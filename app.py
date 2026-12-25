@@ -5235,6 +5235,126 @@ if uploaded_file is not None:
         else:
             st.info("Categorical entropy analysis requires a categorical column.")
 
+    # Group-wise Outlier Detection
+    with st.expander("Group-wise Outlier Detection"):
+        st.write(
+            "Detect numerical outliers within each category separately. "
+            "This can reveal unusual values that a whole-dataset threshold may miss."
+        )
+        if categorical_columns and numerical_columns:
+            group_outlier_column = st.selectbox(
+                "Grouping column",
+                categorical_columns,
+                key="group_outlier_category"
+            )
+            group_outlier_metric = st.selectbox(
+                "Numerical column to inspect",
+                numerical_columns,
+                key="group_outlier_metric"
+            )
+            group_iqr_multiplier = st.slider(
+                "Within-group IQR multiplier",
+                min_value=1.0,
+                max_value=3.0,
+                value=1.5,
+                step=0.1,
+                key="group_outlier_iqr_multiplier"
+            )
+            minimum_group_size = st.number_input(
+                "Minimum valid values per group",
+                min_value=4,
+                max_value=max(4, len(df)),
+                value=min(10, max(4, len(df))),
+                step=1,
+                key="group_outlier_minimum_size"
+            )
+
+            group_work = df[[group_outlier_column, group_outlier_metric]].copy()
+            group_work[group_outlier_metric] = pd.to_numeric(
+                group_work[group_outlier_metric], errors="coerce"
+            )
+            group_work["_group_label"] = (
+                group_work[group_outlier_column]
+                .astype("object")
+                .where(group_work[group_outlier_column].notna(), "(Missing)")
+                .astype(str)
+            )
+            group_outlier_mask = pd.Series(False, index=df.index)
+            group_outlier_rows = []
+
+            for group_label, group_data in group_work.groupby(
+                "_group_label", sort=False, dropna=False
+            ):
+                values = group_data[group_outlier_metric].dropna()
+                if len(values) < int(minimum_group_size):
+                    continue
+                q1 = float(values.quantile(0.25))
+                q3 = float(values.quantile(0.75))
+                iqr = q3 - q1
+                lower = q1 - group_iqr_multiplier * iqr
+                upper = q3 + group_iqr_multiplier * iqr
+                group_mask = (
+                    (group_work.loc[group_data.index, group_outlier_metric] < lower)
+                    | (group_work.loc[group_data.index, group_outlier_metric] > upper)
+                ).fillna(False)
+                flagged_indices = group_data.index[group_mask]
+                group_outlier_mask.loc[flagged_indices] = True
+                group_outlier_rows.append({
+                    "Group": group_label,
+                    "Valid Values": len(values),
+                    "Lower Bound": lower,
+                    "Upper Bound": upper,
+                    "Outliers": int(group_mask.sum()),
+                    "Outlier Percentage": float(group_mask.sum() / len(values) * 100)
+                })
+
+            if group_outlier_rows:
+                group_outlier_summary = pd.DataFrame(group_outlier_rows)
+                group_outlier_summary[
+                    ["Lower Bound", "Upper Bound", "Outlier Percentage"]
+                ] = group_outlier_summary[
+                    ["Lower Bound", "Upper Bound", "Outlier Percentage"]
+                ].round(3)
+                flagged_group_rows = df.loc[group_outlier_mask].copy()
+                metric1, metric2, metric3 = st.columns(3)
+                metric1.metric("Groups analyzed", len(group_outlier_summary))
+                metric2.metric("Outlier rows", len(flagged_group_rows))
+                metric3.metric(
+                    "Rows flagged (%)",
+                    f"{len(flagged_group_rows) / len(df) * 100:.2f}%"
+                )
+                st.subheader("Group-level Results")
+                st.dataframe(group_outlier_summary, width="stretch")
+                st.subheader("Rows with Within-group Outliers")
+                if flagged_group_rows.empty:
+                    st.success("No within-group outliers were detected.")
+                else:
+                    st.dataframe(flagged_group_rows, width="stretch")
+                    st.download_button(
+                        "Download Within-group Outlier Rows",
+                        flagged_group_rows.to_csv(index=False).encode("utf-8"),
+                        "groupwise_outlier_rows.csv",
+                        "text/csv",
+                        key="download_groupwise_outlier_rows"
+                    )
+                st.download_button(
+                    "Download Group-wise Outlier Summary",
+                    group_outlier_summary.to_csv(index=False).encode("utf-8"),
+                    "groupwise_outlier_summary.csv",
+                    "text/csv",
+                    key="download_groupwise_outlier_summary"
+                )
+            else:
+                st.info(
+                    "No groups met the minimum valid-value requirement. "
+                    "Try lowering the minimum group size."
+                )
+        else:
+            st.info(
+                "Group-wise outlier detection requires one categorical "
+                "and one numerical column."
+            )
+
     st.divider()
     st.success("Dataset analysis finished.")
 
