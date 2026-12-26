@@ -5879,6 +5879,59 @@ if uploaded_file is not None:
                 "This analysis requires at least one categorical and one numerical column."
             )
 
+    # Numerical Covariance Matrix Analysis
+    with st.expander("Numerical Covariance Matrix Analysis"):
+        st.write(
+            "Calculate covariance between selected numerical columns. "
+            "Unlike correlation, covariance retains the variables' measurement scales."
+        )
+        if len(numerical_columns) >= 2:
+            covariance_columns = st.multiselect(
+                "Select numerical columns",
+                numerical_columns,
+                default=numerical_columns[:min(8, len(numerical_columns))],
+                key="covariance_analysis_columns"
+            )
+            if len(covariance_columns) >= 2:
+                covariance_data = (
+                    df[covariance_columns]
+                    .replace([np.inf, -np.inf], np.nan)
+                )
+                covariance_matrix = covariance_data.cov()
+                st.subheader("Covariance Matrix")
+                st.dataframe(covariance_matrix.round(4), width="stretch")
+                fig, ax = plt.subplots(
+                    figsize=(chart_width, chart_height)
+                )
+                image = ax.imshow(covariance_matrix, aspect="auto")
+                ax.set_xticks(range(len(covariance_columns)))
+                ax.set_yticks(range(len(covariance_columns)))
+                ax.set_xticklabels(
+                    covariance_columns, rotation=45, ha="right"
+                )
+                ax.set_yticklabels(covariance_columns)
+                ax.set_title("Numerical Covariance Heatmap")
+                fig.colorbar(image, ax=ax, label="Covariance")
+                fig.tight_layout()
+                st.pyplot(fig)
+                plt.close(fig)
+                st.download_button(
+                    "Download Covariance Matrix",
+                    covariance_matrix.to_csv().encode("utf-8"),
+                    "numerical_covariance_matrix.csv",
+                    "text/csv",
+                    key="download_covariance_matrix"
+                )
+                st.caption(
+                    "Covariance magnitude depends on the units and scales of "
+                    "the selected columns. Use correlation when a scale-free "
+                    "measure of linear association is needed."
+                )
+            else:
+                st.info("Select at least two numerical columns.")
+        else:
+            st.info("Covariance analysis requires at least two numerical columns.")
+
     st.divider()
     st.success("Dataset analysis finished.")
 
