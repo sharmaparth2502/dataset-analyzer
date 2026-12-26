@@ -5743,6 +5743,142 @@ if uploaded_file is not None:
         else:
             st.info("Select a dataset with at least two numerical columns.")
 
+    # Multi-Group Numerical Comparison
+    with st.expander("Multi-Group Numerical Comparison (ANOVA)"):
+        st.write(
+            "Compare the mean of a numerical variable across three or more "
+            "categories using a one-way ANOVA summary."
+        )
+        if categorical_columns and numerical_columns:
+            anova_category = st.selectbox(
+                "Grouping column",
+                categorical_columns,
+                key="multi_group_anova_category"
+            )
+            anova_value = st.selectbox(
+                "Numerical column to compare",
+                numerical_columns,
+                key="multi_group_anova_value"
+            )
+            anova_data = df[[anova_category, anova_value]].dropna().copy()
+            anova_data[anova_value] = pd.to_numeric(
+                anova_data[anova_value], errors="coerce"
+            )
+            anova_data = anova_data.dropna()
+            group_sizes = anova_data.groupby(
+                anova_category, observed=True
+            )[anova_value].size()
+            eligible_groups = group_sizes[group_sizes >= 2].index
+            anova_data = anova_data[
+                anova_data[anova_category].isin(eligible_groups)
+            ]
+            group_count = anova_data[anova_category].nunique()
+            if group_count >= 3:
+                overall_mean = float(anova_data[anova_value].mean())
+                between_ss = 0.0
+                within_ss = 0.0
+                group_rows = []
+                for group_name, group_frame in anova_data.groupby(
+                    anova_category, observed=True
+                ):
+                    group_values = group_frame[anova_value].astype(float)
+                    group_mean = float(group_values.mean())
+                    between_ss += len(group_values) * (group_mean - overall_mean) ** 2
+                    within_ss += float(
+                        ((group_values - group_mean) ** 2).sum()
+                    )
+                    group_rows.append({
+                        "Group": str(group_name),
+                        "Count": len(group_values),
+                        "Mean": group_mean,
+                        "Median": float(group_values.median()),
+                        "Standard Deviation": float(group_values.std(ddof=1))
+                    })
+                total_ss = between_ss + within_ss
+                df_between = group_count - 1
+                df_within = len(anova_data) - group_count
+                mean_square_between = between_ss / df_between
+                mean_square_within = (
+                    within_ss / df_within if df_within > 0 else float("nan")
+                )
+                f_statistic = (
+                    mean_square_between / mean_square_within
+                    if mean_square_within > 0 else float("inf")
+                    if mean_square_between > 0 else 0.0
+                )
+                eta_squared = (
+                    between_ss / total_ss if total_ss > 0 else 0.0
+                )
+                anova_metrics = pd.DataFrame({
+                    "Metric": [
+                        "Groups compared", "Observations used",
+                        "Between-group degrees of freedom",
+                        "Within-group degrees of freedom",
+                        "ANOVA F statistic", "Eta-squared (effect size)"
+                    ],
+                    "Value": [
+                        group_count, len(anova_data), df_between, df_within,
+                        f_statistic, eta_squared
+                    ]
+                })
+                st.subheader("ANOVA Summary")
+                st.dataframe(
+                    anova_metrics.round(4),
+                    hide_index=True,
+                    width="stretch"
+                )
+                st.subheader("Group Statistics")
+                group_report = pd.DataFrame(group_rows).sort_values("Group")
+                st.dataframe(
+                    group_report.round(4),
+                    hide_index=True,
+                    width="stretch"
+                )
+                fig, ax = plt.subplots(figsize=(chart_width, chart_height))
+                plot_groups = [
+                    group_frame[anova_value].astype(float).to_numpy()
+                    for _, group_frame in anova_data.groupby(
+                        anova_category, observed=True
+                    )
+                ]
+                plot_labels = [
+                    str(group_name) for group_name, _ in anova_data.groupby(
+                        anova_category, observed=True
+                    )
+                ]
+                ax.boxplot(plot_groups, tick_labels=plot_labels)
+                ax.set_xlabel(anova_category)
+                ax.set_ylabel(anova_value)
+                ax.set_title("Numerical Distribution Across Groups")
+                ax.tick_params(axis="x", rotation=30)
+                if show_grid:
+                    ax.grid(axis="y", linestyle="--", alpha=0.4)
+                fig.tight_layout()
+                st.pyplot(fig)
+                plt.close(fig)
+                st.download_button(
+                    "Download Multi-Group Comparison",
+                    group_report.to_csv(index=False).encode("utf-8"),
+                    "multi_group_numerical_comparison.csv",
+                    "text/csv",
+                    key="download_multi_group_anova"
+                )
+                st.caption(
+                    "This section reports the F statistic and eta-squared, "
+                    "but does not calculate a p-value or establish causation. "
+                    "ANOVA assumptions (including independent observations and "
+                    "within-group residual behaviour) should be checked separately."
+                )
+            else:
+                st.info(
+                    "At least three groups with two or more valid observations "
+                    "each are required for this comparison."
+                )
+        else:
+            st.info(
+                "This analysis requires at least one categorical and one numerical column."
+            )
+
     st.divider()
     st.success("Dataset analysis finished.")
 
