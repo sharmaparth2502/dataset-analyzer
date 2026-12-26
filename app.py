@@ -5654,6 +5654,95 @@ if uploaded_file is not None:
         else:
             st.info("VIF analysis requires at least two numerical columns.")
 
+    # Bland-Altman Agreement Analysis
+    with st.expander("Bland-Altman Agreement Analysis"):
+        st.write(
+            "Compare two numerical measurement columns using their paired "
+            "differences. This method evaluates agreement, not correlation."
+        )
+        if len(numerical_columns) >= 2:
+            bland_col1, bland_col2 = st.columns(2)
+            with bland_col1:
+                bland_first = st.selectbox(
+                    "First measurement column",
+                    numerical_columns,
+                    key="bland_altman_first"
+                )
+            bland_options = [
+                column for column in numerical_columns if column != bland_first
+            ]
+            with bland_col2:
+                bland_second = st.selectbox(
+                    "Second measurement column",
+                    bland_options,
+                    key="bland_altman_second"
+                )
+            paired_measurements = (
+                df[[bland_first, bland_second]]
+                .replace([np.inf, -np.inf], np.nan)
+                .dropna()
+            )
+            if len(paired_measurements) >= 2:
+                first_measurement = paired_measurements[bland_first].astype(float)
+                second_measurement = paired_measurements[bland_second].astype(float)
+                pair_means = (first_measurement + second_measurement) / 2
+                pair_differences = first_measurement - second_measurement
+                mean_bias = float(pair_differences.mean())
+                difference_sd = float(pair_differences.std(ddof=1))
+                lower_agreement = mean_bias - 1.96 * difference_sd
+                upper_agreement = mean_bias + 1.96 * difference_sd
+                agreement_summary = pd.DataFrame({
+                    "Metric": [
+                        "Paired observations", "Mean difference (bias)",
+                        "Standard deviation of differences",
+                        "Lower 95% limits of agreement",
+                        "Upper 95% limits of agreement"
+                    ],
+                    "Value": [
+                        len(paired_measurements), mean_bias, difference_sd,
+                        lower_agreement, upper_agreement
+                    ]
+                })
+                st.dataframe(
+                    agreement_summary.round(4),
+                    hide_index=True,
+                    width="stretch"
+                )
+                fig, ax = plt.subplots(figsize=(chart_width, chart_height))
+                ax.scatter(pair_means, pair_differences, alpha=0.6)
+                ax.axhline(mean_bias, linestyle="--", label="Mean difference")
+                ax.axhline(
+                    lower_agreement, linestyle=":", label="Lower 95% limit"
+                )
+                ax.axhline(
+                    upper_agreement, linestyle=":", label="Upper 95% limit"
+                )
+                ax.set_xlabel("Mean of paired measurements")
+                ax.set_ylabel(f"Difference ({bland_first} - {bland_second})")
+                ax.set_title("Bland-Altman Agreement Plot")
+                if show_grid:
+                    ax.grid(linestyle="--", alpha=0.4)
+                ax.legend()
+                fig.tight_layout()
+                st.pyplot(fig)
+                plt.close(fig)
+                st.download_button(
+                    "Download Agreement Summary",
+                    agreement_summary.to_csv(index=False).encode("utf-8"),
+                    "bland_altman_agreement_summary.csv",
+                    "text/csv",
+                    key="download_bland_altman_summary"
+                )
+                st.caption(
+                    "Interpret the limits using domain-specific acceptable "
+                    "differences. The usual mean ± 1.96 SD limits rely on "
+                    "assumptions about the distribution of paired differences."
+                )
+            else:
+                st.info("At least two complete paired observations are required.")
+        else:
+            st.info("Select a dataset with at least two numerical columns.")
+
     st.divider()
     st.success("Dataset analysis finished.")
 
