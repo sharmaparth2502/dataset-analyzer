@@ -5574,6 +5574,86 @@ if uploaded_file is not None:
         else:
             st.info("Distribution diagnostics require a numerical column.")
 
+    # Variance Inflation Factor Analysis
+    with st.expander("Variance Inflation Factor (VIF) Analysis"):
+        st.write(
+            "Estimate how strongly each selected numerical column can be "
+            "explained by the other selected columns. High VIF values can "
+            "indicate multicollinearity."
+        )
+        if len(numerical_columns) >= 2:
+            vif_columns = st.multiselect(
+                "Select numerical columns for VIF analysis",
+                numerical_columns,
+                default=numerical_columns[:min(5, len(numerical_columns))],
+                key="vif_analysis_columns"
+            )
+            if len(vif_columns) >= 2:
+                vif_data = df[vif_columns].replace([np.inf, -np.inf], np.nan).dropna()
+                if len(vif_data) > len(vif_columns) + 1:
+                    vif_values = vif_data.astype(float).to_numpy()
+                    vif_results = []
+                    for column_index, column_name in enumerate(vif_columns):
+                        target = vif_values[:, column_index]
+                        predictors = np.delete(vif_values, column_index, axis=1)
+                        predictors = np.column_stack(
+                            [np.ones(len(predictors)), predictors]
+                        )
+                        coefficients = np.linalg.lstsq(
+                            predictors, target, rcond=None
+                        )[0]
+                        predicted = predictors @ coefficients
+                        total_sum_squares = float(
+                            np.sum((target - target.mean()) ** 2)
+                        )
+                        residual_sum_squares = float(
+                            np.sum((target - predicted) ** 2)
+                        )
+                        if total_sum_squares <= 1e-12:
+                            vif_score = float("inf")
+                        else:
+                            r_squared = 1 - residual_sum_squares / total_sum_squares
+                            vif_score = (
+                                float("inf") if r_squared >= 1 - 1e-10
+                                else 1 / max(1 - r_squared, 1e-10)
+                            )
+                        vif_results.append({
+                            "Column": column_name,
+                            "VIF": "Infinite" if not np.isfinite(vif_score)
+                            else round(vif_score, 3),
+                            "Interpretation": (
+                                "Severe / perfect multicollinearity"
+                                if not np.isfinite(vif_score) or vif_score >= 10
+                                else "Potential multicollinearity"
+                                if vif_score >= 5
+                                else "Relatively low multicollinearity"
+                            )
+                        })
+                    vif_report = pd.DataFrame(vif_results)
+                    st.metric("Complete records used", len(vif_data))
+                    st.dataframe(vif_report, hide_index=True, width="stretch")
+                    st.download_button(
+                        "Download VIF Report",
+                        vif_report.to_csv(index=False).encode("utf-8"),
+                        "variance_inflation_factor_report.csv",
+                        "text/csv",
+                        key="download_vif_report"
+                    )
+                    st.caption(
+                        "Common screening guides treat VIF above 5 as worth "
+                        "reviewing and above 10 as high. These are guidelines, "
+                        "not universal decision thresholds."
+                    )
+                else:
+                    st.info(
+                        "More complete records than selected columns are needed "
+                        "to estimate VIF reliably. Check missing values or select fewer columns."
+                    )
+            else:
+                st.info("Select at least two numerical columns.")
+        else:
+            st.info("VIF analysis requires at least two numerical columns.")
+
     st.divider()
     st.success("Dataset analysis finished.")
 
