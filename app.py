@@ -5932,6 +5932,90 @@ if uploaded_file is not None:
         else:
             st.info("Covariance analysis requires at least two numerical columns.")
 
+
+    # Principal Component Analysis (PCA)
+    with st.expander("Principal Component Analysis (PCA)"):
+        st.write(
+            "Reduce a selected set of numerical columns into a smaller number "
+            "of components. The selected data is standardized before PCA."
+        )
+        if len(numerical_columns) >= 2 and len(df) >= 3:
+            pca_columns = st.multiselect(
+                "Select numerical columns for PCA",
+                numerical_columns,
+                default=numerical_columns[:min(6, len(numerical_columns))],
+                key="pca_analysis_columns"
+            )
+            if len(pca_columns) >= 2:
+                pca_data = (
+                    df[pca_columns].replace([np.inf, -np.inf], np.nan)
+                )
+                pca_data = pca_data.fillna(pca_data.mean())
+                usable = pca_data.loc[:, pca_data.nunique(dropna=True) > 1]
+                if usable.shape[1] < 2:
+                    st.warning("Choose at least two columns with varying values.")
+                elif len(usable) < 3:
+                    st.warning("At least three usable rows are required.")
+                else:
+                    means = usable.mean()
+                    stds = usable.std(ddof=0).replace(0, np.nan)
+                    standardized = ((usable - means) / stds).fillna(0)
+                    _, singular_values, components = np.linalg.svd(
+                        standardized.to_numpy(), full_matrices=False
+                    )
+                    explained = (singular_values ** 2) / max(
+                        len(standardized) - 1, 1
+                    )
+                    explained_ratio = explained / explained.sum()
+                    component_count = min(
+                        len(explained_ratio),
+                        max(2, min(5, len(explained_ratio)))
+                    )
+                    component_names = [
+                        f"PC{i + 1}" for i in range(component_count)
+                    ]
+                    scores = standardized.to_numpy() @ components[:component_count].T
+                    score_df = pd.DataFrame(
+                        scores, columns=component_names, index=usable.index
+                    )
+                    variance_df = pd.DataFrame({
+                        "Component": [
+                            f"PC{i + 1}" for i in range(len(explained_ratio))
+                        ],
+                        "Explained Variance (%)": (
+                            explained_ratio * 100
+                        ).round(2),
+                        "Cumulative Variance (%)": (
+                            np.cumsum(explained_ratio) * 100
+                        ).round(2)
+                    })
+                    st.subheader("Explained Variance")
+                    st.dataframe(variance_df, hide_index=True, width="stretch")
+                    st.bar_chart(
+                        variance_df.set_index("Component")[
+                            "Explained Variance (%)"
+                        ]
+                    )
+                    st.subheader("Principal Component Scores")
+                    st.dataframe(score_df.head(50), width="stretch")
+                    st.download_button(
+                        "Download PCA Scores",
+                        score_df.to_csv(index=False).encode("utf-8"),
+                        "pca_component_scores.csv",
+                        "text/csv",
+                        key="download_pca_scores"
+                    )
+                    st.caption(
+                        "Missing values are replaced with each selected column's "
+                        "mean before standardization. PCA is sensitive to scaling "
+                        "and does not by itself establish meaningful groups."
+                    )
+            else:
+                st.info("Select at least two numerical columns.")
+        else:
+            st.info("PCA requires at least two numerical columns and three rows.")
+
+
     st.divider()
     st.success("Dataset analysis finished.")
 
