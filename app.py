@@ -6176,6 +6176,98 @@ if uploaded_file is not None:
             )
 
 
+
+    # Partial Correlation Analysis
+    with st.expander("Partial Correlation Analysis"):
+        st.write(
+            "Estimate the linear relationship between two numerical variables "
+            "after accounting for selected control variables."
+        )
+        if len(numerical_columns) >= 3:
+            partial_pair = st.multiselect(
+                "Select the two variables to compare",
+                numerical_columns,
+                max_selections=2,
+                key="partial_correlation_pair"
+            )
+            control_candidates = [
+                column for column in numerical_columns
+                if column not in partial_pair
+            ]
+            partial_controls = st.multiselect(
+                "Select control variables",
+                control_candidates,
+                key="partial_correlation_controls"
+            )
+            if len(partial_pair) == 2 and partial_controls:
+                selected = partial_pair + partial_controls
+                partial_data = (
+                    df[selected].replace([np.inf, -np.inf], np.nan).dropna()
+                )
+                if len(partial_data) > len(partial_controls) + 2:
+                    x = partial_data[partial_pair[0]].to_numpy(dtype=float)
+                    y = partial_data[partial_pair[1]].to_numpy(dtype=float)
+                    controls = partial_data[partial_controls].to_numpy(dtype=float)
+                    design = np.column_stack([
+                        np.ones(len(controls)), controls
+                    ])
+                    residual_x = x - design @ np.linalg.lstsq(
+                        design, x, rcond=None
+                    )[0]
+                    residual_y = y - design @ np.linalg.lstsq(
+                        design, y, rcond=None
+                    )[0]
+                    if np.std(residual_x) > 0 and np.std(residual_y) > 0:
+                        partial_value = float(np.corrcoef(
+                            residual_x, residual_y
+                        )[0, 1])
+                        result = pd.DataFrame({
+                            "Measure": [
+                                "Partial correlation",
+                                "Complete paired rows",
+                                "Control variables"
+                            ],
+                            "Result": [
+                                round(partial_value, 4),
+                                len(partial_data),
+                                ", ".join(partial_controls)
+                            ]
+                        })
+                        st.subheader("Partial Correlation Result")
+                        st.dataframe(result, hide_index=True, width="stretch")
+                        st.download_button(
+                            "Download Partial Correlation Result",
+                            result.to_csv(index=False).encode("utf-8"),
+                            "partial_correlation_result.csv",
+                            "text/csv",
+                            key="download_partial_correlation"
+                        )
+                        st.caption(
+                            "This uses linear least-squares residualization and "
+                            "complete rows only. It measures adjusted linear "
+                            "association, not causation; results can be unstable "
+                            "with highly collinear controls or small samples."
+                        )
+                    else:
+                        st.warning(
+                            "The selected variables have no remaining variation "
+                            "after controlling for the selected columns."
+                        )
+                else:
+                    st.warning(
+                        "There are too few complete rows for the number of "
+                        "selected control variables."
+                    )
+            else:
+                st.info(
+                    "Choose exactly two comparison variables and at least one control variable."
+                )
+        else:
+            st.info(
+                "Partial correlation requires at least three numerical columns."
+            )
+
+
     st.divider()
     st.success("Dataset analysis finished.")
 
