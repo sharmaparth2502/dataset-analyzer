@@ -6016,6 +6016,102 @@ if uploaded_file is not None:
             st.info("PCA requires at least two numerical columns and three rows.")
 
 
+
+    # Cramer's V Categorical Association Matrix
+    with st.expander("Cramer's V Categorical Association Matrix"):
+        st.write(
+            "Measure the strength of association between pairs of categorical "
+            "columns. Values range from 0 (no association) to 1 (strong association)."
+        )
+        if len(categorical_columns) >= 2:
+            cramers_columns = st.multiselect(
+                "Select categorical columns",
+                categorical_columns,
+                default=categorical_columns[:min(8, len(categorical_columns))],
+                key="cramers_v_columns"
+            )
+            if len(cramers_columns) >= 2:
+                cramers_matrix = pd.DataFrame(
+                    np.nan, index=cramers_columns, columns=cramers_columns
+                )
+                for column in cramers_columns:
+                    cramers_matrix.loc[column, column] = 1.0
+                for i, first in enumerate(cramers_columns):
+                    for second in cramers_columns[i + 1:]:
+                        pair = df[[first, second]].dropna()
+                        table = pd.crosstab(pair[first], pair[second])
+                        n = int(table.to_numpy().sum())
+                        if n > 1 and min(table.shape) > 1:
+                            observed = table.to_numpy(dtype=float)
+                            expected = (
+                                observed.sum(axis=1, keepdims=True)
+                                @ observed.sum(axis=0, keepdims=True)
+                            ) / n
+                            valid = expected > 0
+                            chi_square = (
+                                ((observed - expected) ** 2 / np.where(
+                                    valid, expected, 1
+                                ))[valid].sum()
+                            )
+                            phi2 = chi_square / n
+                            rows, cols = table.shape
+                            correction = (
+                                (cols - 1) * (rows - 1)
+                            ) / max(n - 1, 1)
+                            phi2_corrected = max(
+                                0.0, phi2 - correction
+                            )
+                            rows_corrected = rows - (
+                                (rows - 1) ** 2 / max(n - 1, 1)
+                            )
+                            cols_corrected = cols - (
+                                (cols - 1) ** 2 / max(n - 1, 1)
+                            )
+                            denominator = min(
+                                cols_corrected - 1,
+                                rows_corrected - 1
+                            )
+                            value = (
+                                np.sqrt(phi2_corrected / denominator)
+                                if denominator > 0 else np.nan
+                            )
+                        else:
+                            value = np.nan
+                        cramers_matrix.loc[first, second] = value
+                        cramers_matrix.loc[second, first] = value
+                st.subheader("Cramer's V Matrix")
+                st.dataframe(cramers_matrix.round(3), width="stretch")
+                fig, ax = plt.subplots(figsize=(chart_width, chart_height))
+                image = ax.imshow(
+                    cramers_matrix.to_numpy(dtype=float),
+                    vmin=0, vmax=1, aspect="auto"
+                )
+                ax.set_xticks(range(len(cramers_columns)))
+                ax.set_yticks(range(len(cramers_columns)))
+                ax.set_xticklabels(cramers_columns, rotation=45, ha="right")
+                ax.set_yticklabels(cramers_columns)
+                ax.set_title("Cramer's V Association Heatmap")
+                fig.colorbar(image, ax=ax, label="Cramer's V")
+                fig.tight_layout()
+                st.pyplot(fig)
+                plt.close(fig)
+                st.download_button(
+                    "Download Cramer's V Matrix",
+                    cramers_matrix.to_csv().encode("utf-8"),
+                    "cramers_v_matrix.csv",
+                    "text/csv",
+                    key="download_cramers_v_matrix"
+                )
+                st.caption(
+                    "This is an association measure, not evidence of causation. "
+                    "Pairs with too few valid categories are shown as unavailable."
+                )
+            else:
+                st.info("Select at least two categorical columns.")
+        else:
+            st.info("At least two categorical columns are required.")
+
+
     st.divider()
     st.success("Dataset analysis finished.")
 
