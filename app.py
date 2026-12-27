@@ -6112,6 +6112,70 @@ if uploaded_file is not None:
             st.info("At least two categorical columns are required.")
 
 
+
+    # Time Series Autocorrelation Analysis
+    with st.expander("Time Series Autocorrelation Analysis"):
+        st.write(
+            "Check whether a numerical series is related to its earlier values. "
+            "The calculation follows the current row order."
+        )
+        if numerical_columns and len(df) >= 4:
+            autocorr_column = st.selectbox(
+                "Select a numerical time series column",
+                numerical_columns,
+                key="autocorrelation_column"
+            )
+            max_lag = min(30, len(df) - 2)
+            autocorr_lag = st.slider(
+                "Maximum lag",
+                min_value=1,
+                max_value=max_lag,
+                value=min(10, max_lag),
+                key="autocorrelation_max_lag"
+            )
+            series = (
+                pd.to_numeric(df[autocorr_column], errors="coerce")
+                .replace([np.inf, -np.inf], np.nan)
+                .dropna()
+                .reset_index(drop=True)
+            )
+            if len(series) >= autocorr_lag + 2 and series.nunique() > 1:
+                autocorr_values = [
+                    series.autocorr(lag=lag)
+                    for lag in range(1, autocorr_lag + 1)
+                ]
+                autocorr_df = pd.DataFrame({
+                    "Lag": list(range(1, autocorr_lag + 1)),
+                    "Autocorrelation": autocorr_values
+                })
+                st.dataframe(
+                    autocorr_df.round(4), hide_index=True, width="stretch"
+                )
+                st.bar_chart(
+                    autocorr_df.set_index("Lag")["Autocorrelation"]
+                )
+                st.download_button(
+                    "Download Autocorrelation Results",
+                    autocorr_df.to_csv(index=False).encode("utf-8"),
+                    "time_series_autocorrelation.csv",
+                    "text/csv",
+                    key="download_autocorrelation"
+                )
+                st.caption(
+                    "Sort rows into chronological order before analysis when "
+                    "needed. Missing observations are dropped, so lag steps "
+                    "refer to the remaining sequence rather than elapsed time."
+                )
+            else:
+                st.warning(
+                    "Not enough valid, varying observations for the selected lag."
+                )
+        else:
+            st.info(
+                "Autocorrelation requires a numerical column and at least four rows."
+            )
+
+
     st.divider()
     st.success("Dataset analysis finished.")
 
