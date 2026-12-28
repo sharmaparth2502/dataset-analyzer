@@ -6268,6 +6268,74 @@ if uploaded_file is not None:
             )
 
 
+    # Benford's Law Analysis
+    with st.expander("Benford's Law Analysis"):
+        st.write(
+            "Compare the leading-digit distribution of a numerical column with "
+            "Benford's Law. This is an exploratory check, not proof of fraud or error."
+        )
+        if numerical_columns:
+            benford_column = st.selectbox(
+                "Select numerical column",
+                numerical_columns,
+                key="benford_law_column"
+            )
+            benford_values = pd.to_numeric(
+                df[benford_column], errors="coerce"
+            ).dropna().to_numpy(dtype=float)
+            benford_values = np.abs(benford_values[np.isfinite(benford_values)])
+            benford_values = benford_values[benford_values > 0]
+            if len(benford_values) >= 20:
+                leading_digits = np.floor(
+                    benford_values / (10 ** np.floor(np.log10(benford_values)))
+                ).astype(int)
+                observed_counts = pd.Series(leading_digits).value_counts().reindex(
+                    range(1, 10), fill_value=0
+                )
+                observed_pct = observed_counts / len(leading_digits) * 100
+                expected_pct = np.log10(1 + 1 / np.arange(1, 10)) * 100
+                benford_result = pd.DataFrame({
+                    "Leading Digit": range(1, 10),
+                    "Observed Count": observed_counts.to_numpy(),
+                    "Observed (%)": observed_pct.to_numpy().round(2),
+                    "Expected (%)": expected_pct.round(2),
+                    "Difference (percentage points)": (
+                        observed_pct.to_numpy() - expected_pct
+                    ).round(2)
+                })
+                mad = float(np.mean(np.abs(
+                    observed_pct.to_numpy() / 100 - expected_pct / 100
+                )))
+                metric1, metric2 = st.columns(2)
+                metric1.metric("Positive non-zero values", len(leading_digits))
+                metric2.metric("Mean Absolute Deviation", f"{mad:.4f}")
+                st.dataframe(benford_result, hide_index=True, width="stretch")
+                chart_data = benford_result.set_index("Leading Digit")[[
+                    "Observed (%)", "Expected (%)"
+                ]]
+                st.bar_chart(chart_data)
+                st.download_button(
+                    "Download Benford's Law Analysis",
+                    benford_result.to_csv(index=False).encode("utf-8"),
+                    "benford_law_analysis.csv",
+                    "text/csv",
+                    key="download_benford_law_analysis"
+                )
+                st.caption(
+                    "Benford's Law is most appropriate for naturally occurring "
+                    "values spanning several orders of magnitude. It may not fit "
+                    "assigned IDs, bounded measurements, prices, or small samples. "
+                    "A deviation alone does not establish wrongdoing."
+                )
+            else:
+                st.info(
+                    "At least 20 positive, non-zero numerical values are needed "
+                    "for this exploratory comparison."
+                )
+        else:
+            st.info("No numerical columns are available for Benford's Law analysis.")
+
+
     st.divider()
     st.success("Dataset analysis finished.")
 
