@@ -1,194 +1,114 @@
 # Dataset Analyzer
 
-A Streamlit-based application for exploring, analyzing, visualizing,
-comparing, and cleaning CSV datasets. Upload a CSV file and use the
-available tools to inspect data quality, understand patterns, perform
-statistical analysis, prepare data, and export results.
+A Streamlit-based application for exploring, analyzing, visualizing, comparing, and cleaning CSV datasets. Upload a CSV file to access a collection of data-quality checks, statistical tools, visualizations, feature-engineering utilities, and downloadable outputs.
 
 ## Features
 
-The application currently includes the following tools:
+### Dataset overview and data quality
+- Dataset summary, preview, column details, and descriptive statistics
+- Missing-value and duplicate-record analysis
+- Unique-value inspection and data validation checks
+- Categorical validation and data-quality diagnostics
+- Data dictionary generation and machine-learning readiness audit
 
-### 1. Dataset overview and data quality
+### Data cleaning and preparation
+- Missing-value handling and duplicate removal
+- Column removal, renaming, and name standardization
+- Data-type conversion and numerical transformations
+- Filtering, sampling, and numerical binning
+- Feature creation for text, dates, and time-series data
 
--   Dataset overview with row/column counts, missing-value and
-    duplicate-row counts
--   Dataset preview, column details, and statistical summary
--   Data quality analysis and quality scorecard
--   Column profiling and detailed column statistics reports
--   Missing-data pattern report and category-wise missingness analysis
--   Pairwise missingness relationship analysis
--   Row completeness filtering and missingness indicator columns
--   Data validation checks and categorical data validation
--   Dataset schema export, data dictionary generation, and dataset
-    quality reporting
+### Statistical analysis
+- Descriptive and robust numerical statistics
+- Correlation, partial correlation, covariance, and association analysis
+- Hypothesis tests, permutation tests, confidence intervals, and ANOVA
+- Outlier detection and distribution diagnostics
+- Principal Component Analysis (PCA)
+- Benford's Law leading-digit comparison
 
-### 2. Data cleaning and preparation
+### Visualization and relationships
+- Numerical and categorical charts
+- Correlation and association matrices
+- Distribution, trend, and group-wise comparisons
+- Time-series and rolling-statistic visualizations
 
--   Remove duplicate rows and check duplicates across selected columns
--   Handle missing values
--   Remove unwanted columns
--   Change column data types
--   Clean the entire dataset through a combined workflow
--   Remove or cap outliers
--   Custom missing-value-token cleaning
--   Text data normalization
--   Replace column values
--   Numerical data scaling and numerical transformations
--   Duplicate-column detection
+### Dataset comparison and reporting
+- Compare dataset structure and contents
+- Period-over-period and distribution-shift analysis
+- Export selected analysis results and processed datasets as CSV files
 
-### 3. Filtering, sorting, sampling, and combining data
+## Requirements
 
--   Dataset filtering and advanced multi-condition filtering
--   Date-range filtering and dataset record search
--   Sort and rank records; multi-column sorting
--   Random sampling and stratified sampling
--   Stratified data sampling
--   Train-test dataset splitting
--   Dataset merge and join
--   Dataset comparison and row-level dataset comparison
--   Selective dataset export
+- Python 3.10 or later
+- Streamlit
+- pandas
+- NumPy
+- Matplotlib
 
-### 4. Exploratory data analysis and visualization
+## Installation
 
--   Numerical data visualization
--   Advanced categorical visualization
--   Box plots and scatter plots
--   Pairwise numerical comparison and numerical column comparison
--   Correlation analysis and correlation-pair ranking
--   Frequency distributions and column value exploration
--   Grouped data summaries and multi-column grouping analysis
--   Pivot table builder and categorical cross-tabulation
--   Category contribution (Pareto) analysis
--   Numerical distribution comparison and distribution-shift comparison
--   Numerical distribution shape diagnostics
--   Robust numerical statistics
+Clone the repository:
 
-### 5. Statistical analysis
-
--   Categorical entropy and diversity analysis
--   Categorical association strength and Cramer's V association matrix
--   Two-group statistical comparison
--   Multi-group numerical comparison (ANOVA)
--   Permutation testing for numerical correlation
--   Bootstrap confidence interval estimation
--   Categorical proportion confidence intervals
--   Bland-Altman agreement analysis
--   Partial correlation analysis
--   Variance Inflation Factor (VIF) analysis
--   Group-wise summary comparison and group-wise outlier detection
--   Outlier detection method comparison
-
-### 6. Feature engineering and transformations
-
--   Calculated and conditional column creation
--   Date feature extraction and date-difference feature generation
--   Date-gap analysis
--   Numerical binning and percentile ranking
--   Text feature extraction and text-pattern search
--   Categorical one-hot encoding and rare-category grouping
--   Dataset row-identifier generation
--   Time-series lag feature generation
--   Rolling statistics and cumulative statistics
--   Numerical trend analysis
--   Period-over-period numerical analysis
-
-### 7. Machine-learning and multivariate analysis
-
--   Machine-learning readiness audit
--   Target-variable analysis
--   Principal Component Analysis (PCA)
--   Numerical covariance matrix analysis
--   Train-test dataset split
-
-## Getting started
-
-### Requirements
-
--   Python 3.10 or newer recommended
--   Streamlit
--   pandas
--   NumPy
--   Matplotlib
-
-### Installation
-
-1.  Clone the repository:
-
-    ``` bash
-    git clone https://github.com/sharmaparth2502/dataset-analyzer.git
-    cd dataset-analyzer
-    ```
-
-2.  (Recommended) Create and activate a virtual environment.
-
-    **Windows PowerShell:**
-
-    ``` powershell
-    python -m venv venv
-    .\venv\Scripts\Activate.ps1
-    ```
-
-    **macOS / Linux:**
-
-    ``` bash
-    python -m venv venv
-    source venv/bin/activate
-    ```
-
-3.  Install the dependencies:
-
-    ``` bash
-    pip install streamlit pandas numpy matplotlib
-    ```
-
-4.  Start the application:
-
-    ``` bash
-    streamlit run app.py
-    ```
-
-5.  Open the local URL printed by Streamlit in your browser, then upload
-    a CSV file.
-
-## Using the application
-
-1.  Upload a `.csv` file using the file uploader.
-2.  Review the dataset overview and available analysis sections.
-3.  Open the relevant tools to explore, clean, filter, transform, or
-    compare data.
-4.  Where a tool provides an export option, download its result as a CSV
-    file.
-
-The application attempts a standard CSV read first and retries with
-`latin-1` encoding if a Unicode decoding error occurs. It displays an
-error for unreadable or empty CSV files.
-
-## Project structure
-
-``` text
-dataset-analyzer/
-├── app.py
-└── README.md
+```bash
+git clone https://github.com/sharmaparth2502/dataset-analyzer.git
+cd dataset-analyzer
 ```
+
+Create and activate a virtual environment (recommended):
+
+```bash
+python -m venv venv
+```
+
+Windows PowerShell:
+
+```powershell
+Set-ExecutionPolicy -Scope Process -ExecutionPolicy RemoteSigned
+.\venv\Scripts\Activate.ps1
+```
+
+Install dependencies:
+
+```bash
+pip install -r requirements.txt
+```
+
+## Run the application
+
+```bash
+streamlit run app.py
+```
+
+Open the local URL displayed in the terminal, usually `http://localhost:8501`.
+
+## How to use
+
+1. Start the Streamlit application.
+2. Upload a CSV file.
+3. Explore the analysis sections and select the columns or options required by each tool.
+4. Review the generated tables, metrics, and charts.
+5. Download available results or processed datasets as CSV files.
 
 ## Notes
 
--   The application works with CSV files.
--   Analysis options depend on the data types and columns present in the
-    uploaded dataset.
--   Some tools require numerical, categorical, or date-like columns.
--   Export availability depends on the selected tool.
--   The tools are presented as Streamlit sections in the current
-    application interface.
+- Some analyses require numerical columns, categorical columns, date-like values, or a minimum number of valid records.
+- Time-series tools generally use the current row order. Sort the data chronologically before using them when appropriate.
+- Statistical outputs are exploratory and should be interpreted in the context of the dataset. For example, a deviation from Benford's Law is not evidence of wrongdoing by itself.
+- The app does not upload datasets to a separate service; processing is performed by the running Streamlit application.
 
-## Future improvements
+## Project structure
 
-Potential future work includes further interface organization, expanded
-testing across varied datasets, and additional analysis capabilities.
+```text
+dataset-analyzer/
+├── app.py
+├── requirements.txt
+└── README.md
+```
+
+## Author
+
+Parth Sharma
 
 ## License
 
-No license is specified in this repository yet. Add a `LICENSE` file if
-you intend to publish the project under a particular open-source
-license.
+No license has been specified for this repository yet.
