@@ -6336,6 +6336,155 @@ if uploaded_file is not None:
             st.info("No numerical columns are available for Benford's Law analysis.")
 
 
+    # Simple Linear Regression Analysis
+    with st.expander("Simple Linear Regression Analysis"):
+        st.write(
+            "Fit a straight-line model between two numerical columns and "
+            "inspect its fit statistics and residuals."
+        )
+        if len(numerical_columns) >= 2:
+            regression_col1, regression_col2 = st.columns(2)
+            with regression_col1:
+                regression_x = st.selectbox(
+                    "Select predictor (X) column",
+                    numerical_columns,
+                    key="linear_regression_x"
+                )
+            regression_y_options = [
+                column for column in numerical_columns
+                if column != regression_x
+            ]
+            with regression_col2:
+                regression_y = st.selectbox(
+                    "Select outcome (Y) column",
+                    regression_y_options,
+                    key="linear_regression_y"
+                )
+
+            regression_data = df[[regression_x, regression_y]].apply(
+                pd.to_numeric, errors="coerce"
+            ).replace([np.inf, -np.inf], np.nan).dropna()
+
+            if len(regression_data) >= 3:
+                x_values = regression_data[regression_x].to_numpy(dtype=float)
+                y_values = regression_data[regression_y].to_numpy(dtype=float)
+
+                if np.unique(x_values).size >= 2:
+                    slope, intercept = np.polyfit(x_values, y_values, 1)
+                    predicted_values = slope * x_values + intercept
+                    residuals = y_values - predicted_values
+
+                    residual_sum_squares = float(np.sum(residuals ** 2))
+                    total_sum_squares = float(
+                        np.sum((y_values - np.mean(y_values)) ** 2)
+                    )
+                    r_squared = (
+                        1 - residual_sum_squares / total_sum_squares
+                        if total_sum_squares > 0 else np.nan
+                    )
+                    rmse = float(np.sqrt(np.mean(residuals ** 2)))
+                    mae = float(np.mean(np.abs(residuals)))
+
+                    metric1, metric2, metric3, metric4 = st.columns(4)
+                    metric1.metric(
+                        "R-squared",
+                        f"{r_squared:.4f}" if np.isfinite(r_squared) else "N/A"
+                    )
+                    metric2.metric("RMSE", f"{rmse:.4f}")
+                    metric3.metric("MAE", f"{mae:.4f}")
+                    metric4.metric("Records Used", len(regression_data))
+
+                    st.write(
+                        f"**Regression equation:** "
+                        f"`{regression_y} = {slope:.6g} × {regression_x} "
+                        f"+ {intercept:.6g}`"
+                    )
+
+                    coefficient_table = pd.DataFrame({
+                        "Model Component": ["Slope", "Intercept", "R-squared", "RMSE", "MAE"],
+                        "Value": [slope, intercept, r_squared, rmse, mae]
+                    })
+                    st.dataframe(
+                        coefficient_table, hide_index=True, width="stretch"
+                    )
+
+                    plot_order = np.argsort(x_values)
+                    fig, ax = plt.subplots(
+                        figsize=(chart_width, chart_height)
+                    )
+                    ax.scatter(
+                        x_values, y_values, alpha=0.6, label="Observed values"
+                    )
+                    ax.plot(
+                        x_values[plot_order],
+                        predicted_values[plot_order],
+                        linestyle="--",
+                        label="Fitted regression line"
+                    )
+                    ax.set_xlabel(regression_x)
+                    ax.set_ylabel(regression_y)
+                    ax.set_title("Simple Linear Regression")
+                    ax.legend()
+                    if show_grid:
+                        ax.grid(linestyle="--", alpha=0.4)
+                    fig.tight_layout()
+                    st.pyplot(fig)
+                    plt.close(fig)
+
+                    fig, ax = plt.subplots(
+                        figsize=(chart_width, chart_height)
+                    )
+                    ax.scatter(predicted_values, residuals, alpha=0.6)
+                    ax.axhline(0, linestyle="--")
+                    ax.set_xlabel("Predicted values")
+                    ax.set_ylabel("Residuals")
+                    ax.set_title("Regression Residual Plot")
+                    if show_grid:
+                        ax.grid(linestyle="--", alpha=0.4)
+                    fig.tight_layout()
+                    st.pyplot(fig)
+                    plt.close(fig)
+
+                    regression_output = pd.DataFrame({
+                        "Observed X": x_values,
+                        "Observed Y": y_values,
+                        "Predicted Y": predicted_values,
+                        "Residual": residuals
+                    }, index=regression_data.index)
+                    regression_output.index.name = "Original Row Index"
+
+                    st.subheader("Predictions and Residuals")
+                    st.dataframe(
+                        regression_output.head(50), width="stretch"
+                    )
+                    st.download_button(
+                        "Download Regression Results",
+                        regression_output.to_csv().encode("utf-8"),
+                        "linear_regression_results.csv",
+                        "text/csv",
+                        key="download_linear_regression_results"
+                    )
+                    st.caption(
+                        "This is a descriptive linear fit, not proof of causation. "
+                        "Check the residual plot and domain context before using "
+                        "the model for prediction or extrapolation."
+                    )
+                else:
+                    st.warning(
+                        "The selected predictor column must contain at least "
+                        "two distinct numerical values."
+                    )
+            else:
+                st.info(
+                    "At least three complete, finite paired numerical records "
+                    "are required."
+                )
+        else:
+            st.info(
+                "Simple linear regression requires at least two numerical columns."
+            )
+
+
     st.divider()
     st.success("Dataset analysis finished.")
 
