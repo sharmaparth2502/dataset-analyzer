@@ -6621,6 +6621,133 @@ if uploaded_file is not None:
             )
 
 
+    # Polynomial Regression Analysis
+    with st.expander("Polynomial Regression Analysis"):
+        st.write(
+            "Fit a polynomial curve between two numerical columns to explore "
+            "a curved relationship that a straight-line model may not capture."
+        )
+        if len(numerical_columns) >= 2:
+            poly_x_col = st.selectbox(
+                "Select predictor (X) column",
+                numerical_columns,
+                key="polynomial_regression_x"
+            )
+            poly_y_options = [
+                column for column in numerical_columns if column != poly_x_col
+            ]
+            poly_y_col = st.selectbox(
+                "Select outcome (Y) column",
+                poly_y_options,
+                key="polynomial_regression_y"
+            )
+            poly_degree = st.slider(
+                "Polynomial degree",
+                min_value=2,
+                max_value=5,
+                value=2,
+                key="polynomial_regression_degree"
+            )
+            poly_data = df[[poly_x_col, poly_y_col]].replace(
+                [np.inf, -np.inf], np.nan
+            ).dropna()
+            poly_x = poly_data[poly_x_col].to_numpy(dtype=float)
+            poly_y = poly_data[poly_y_col].to_numpy(dtype=float)
+
+            if len(poly_data) >= poly_degree + 1:
+                if np.unique(poly_x).size >= poly_degree + 1:
+                    poly_design = np.vander(poly_x, N=poly_degree + 1, increasing=True)
+                    if np.linalg.matrix_rank(poly_design) == poly_design.shape[1]:
+                        poly_coefficients, _, _, _ = np.linalg.lstsq(
+                            poly_design, poly_y, rcond=None
+                        )
+                        poly_predictions = poly_design @ poly_coefficients
+                        poly_residuals = poly_y - poly_predictions
+                        poly_sse = float(np.sum(poly_residuals ** 2))
+                        poly_sst = float(np.sum((poly_y - np.mean(poly_y)) ** 2))
+                        poly_r2 = (
+                            1 - poly_sse / poly_sst if poly_sst > 0 else np.nan
+                        )
+                        poly_rmse = float(np.sqrt(np.mean(poly_residuals ** 2)))
+                        poly_mae = float(np.mean(np.abs(poly_residuals)))
+
+                        metric1, metric2, metric3 = st.columns(3)
+                        metric1.metric(
+                            "R-squared",
+                            f"{poly_r2:.4f}" if np.isfinite(poly_r2) else "Not defined"
+                        )
+                        metric2.metric("RMSE", f"{poly_rmse:.4f}")
+                        metric3.metric("MAE", f"{poly_mae:.4f}")
+
+                        poly_terms = [
+                            "Intercept" if power == 0 else f"X^{power}"
+                            for power in range(poly_degree + 1)
+                        ]
+                        st.subheader("Polynomial Coefficients")
+                        st.dataframe(pd.DataFrame({
+                            "Term": poly_terms,
+                            "Coefficient": poly_coefficients
+                        }), width="stretch")
+
+                        poly_order = np.argsort(poly_x)
+                        fig, ax = plt.subplots()
+                        ax.scatter(poly_x, poly_y, alpha=0.65, label="Observed")
+                        ax.plot(
+                            poly_x[poly_order], poly_predictions[poly_order],
+                            label="Polynomial fit"
+                        )
+                        ax.set_xlabel(str(poly_x_col))
+                        ax.set_ylabel(str(poly_y_col))
+                        ax.set_title(f"Polynomial Regression (Degree {poly_degree})")
+                        ax.legend()
+                        st.pyplot(fig)
+                        plt.close(fig)
+
+                        fig, ax = plt.subplots()
+                        ax.scatter(poly_predictions, poly_residuals, alpha=0.7)
+                        ax.axhline(0, linestyle="--")
+                        ax.set_xlabel("Predicted values")
+                        ax.set_ylabel("Residuals")
+                        ax.set_title("Polynomial Regression Residuals")
+                        st.pyplot(fig)
+                        plt.close(fig)
+
+                        poly_results = poly_data.copy()
+                        poly_results["Predicted " + str(poly_y_col)] = poly_predictions
+                        poly_results["Residual"] = poly_residuals
+                        st.subheader("Prediction Results")
+                        st.dataframe(poly_results.head(50), width="stretch")
+                        st.download_button(
+                            "Download Polynomial Regression Results",
+                            poly_results.to_csv().encode("utf-8"),
+                            "polynomial_regression_results.csv",
+                            "text/csv",
+                            key="download_polynomial_regression_results"
+                        )
+                        st.caption(
+                            "A higher polynomial degree can fit the sample more closely "
+                            "but may overfit. Compare degrees and validate on separate "
+                            "data before relying on predictions. This fit does not "
+                            "establish causation."
+                        )
+                    else:
+                        st.warning(
+                            "The selected X values do not provide enough independent "
+                            "information for this polynomial degree. Try a lower degree."
+                        )
+                else:
+                    st.info(
+                        f"At least {poly_degree + 1} distinct X values are required "
+                        "for the selected polynomial degree."
+                    )
+            else:
+                st.info(
+                    f"At least {poly_degree + 1} complete paired records are required."
+                )
+        else:
+            st.info("Polynomial regression requires at least two numerical columns.")
+
+
     st.divider()
     st.success("Dataset analysis finished.")
 
