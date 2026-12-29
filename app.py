@@ -6485,6 +6485,142 @@ if uploaded_file is not None:
             )
 
 
+    # Multiple Linear Regression Analysis
+    with st.expander("Multiple Linear Regression Analysis"):
+        st.write(
+            "Model one numerical target using multiple numerical predictor "
+            "columns. The model is fitted with ordinary least squares."
+        )
+        if len(numerical_columns) >= 2:
+            mlr_target = st.selectbox(
+                "Select target (Y) column",
+                numerical_columns,
+                key="multiple_regression_target"
+            )
+            mlr_predictor_options = [
+                column for column in numerical_columns if column != mlr_target
+            ]
+            mlr_predictors = st.multiselect(
+                "Select predictor columns (X)",
+                mlr_predictor_options,
+                default=mlr_predictor_options[:min(2, len(mlr_predictor_options))],
+                key="multiple_regression_predictors"
+            )
+
+            if mlr_predictors:
+                mlr_data = df[mlr_predictors + [mlr_target]].replace(
+                    [np.inf, -np.inf], np.nan
+                ).dropna()
+                mlr_x = mlr_data[mlr_predictors].to_numpy(dtype=float)
+                mlr_y = mlr_data[mlr_target].to_numpy(dtype=float)
+                mlr_design = np.column_stack([
+                    np.ones(len(mlr_x)), mlr_x
+                ])
+                required_rows = len(mlr_predictors) + 2
+
+                if len(mlr_data) >= required_rows:
+                    if np.linalg.matrix_rank(mlr_design) == mlr_design.shape[1]:
+                        mlr_coefficients, _, _, _ = np.linalg.lstsq(
+                            mlr_design, mlr_y, rcond=None
+                        )
+                        mlr_predictions = mlr_design @ mlr_coefficients
+                        mlr_residuals = mlr_y - mlr_predictions
+                        mlr_sse = float(np.sum(mlr_residuals ** 2))
+                        mlr_sst = float(np.sum((mlr_y - np.mean(mlr_y)) ** 2))
+                        mlr_r2 = (
+                            1 - mlr_sse / mlr_sst if mlr_sst > 0 else np.nan
+                        )
+                        mlr_rmse = float(np.sqrt(np.mean(mlr_residuals ** 2)))
+                        mlr_mae = float(np.mean(np.abs(mlr_residuals)))
+                        mlr_adjusted_r2 = (
+                            1 - (1 - mlr_r2) * (len(mlr_y) - 1)
+                            / (len(mlr_y) - len(mlr_predictors) - 1)
+                            if np.isfinite(mlr_r2)
+                            and len(mlr_y) > len(mlr_predictors) + 1
+                            else np.nan
+                        )
+
+                        metric1, metric2, metric3, metric4 = st.columns(4)
+                        metric1.metric(
+                            "R-squared",
+                            f"{mlr_r2:.4f}" if np.isfinite(mlr_r2) else "Not defined"
+                        )
+                        metric2.metric(
+                            "Adjusted R-squared",
+                            f"{mlr_adjusted_r2:.4f}"
+                            if np.isfinite(mlr_adjusted_r2) else "Not defined"
+                        )
+                        metric3.metric("RMSE", f"{mlr_rmse:.4f}")
+                        metric4.metric("MAE", f"{mlr_mae:.4f}")
+
+                        mlr_coefficient_table = pd.DataFrame({
+                            "Term": ["Intercept"] + mlr_predictors,
+                            "Coefficient": mlr_coefficients
+                        })
+                        st.subheader("Model Coefficients")
+                        st.dataframe(mlr_coefficient_table, width="stretch")
+                        st.write(
+                            f"Complete records used: {len(mlr_data)}; "
+                            f"predictors: {len(mlr_predictors)}."
+                        )
+
+                        plot_col1, plot_col2 = st.columns(2)
+                        with plot_col1:
+                            fig, ax = plt.subplots()
+                            ax.scatter(mlr_y, mlr_predictions, alpha=0.7)
+                            lower = min(float(np.min(mlr_y)), float(np.min(mlr_predictions)))
+                            upper = max(float(np.max(mlr_y)), float(np.max(mlr_predictions)))
+                            ax.plot([lower, upper], [lower, upper], linestyle="--")
+                            ax.set_xlabel("Observed values")
+                            ax.set_ylabel("Predicted values")
+                            ax.set_title("Observed vs Predicted")
+                            st.pyplot(fig)
+                            plt.close(fig)
+                        with plot_col2:
+                            fig, ax = plt.subplots()
+                            ax.scatter(mlr_predictions, mlr_residuals, alpha=0.7)
+                            ax.axhline(0, linestyle="--")
+                            ax.set_xlabel("Predicted values")
+                            ax.set_ylabel("Residuals")
+                            ax.set_title("Residual Plot")
+                            st.pyplot(fig)
+                            plt.close(fig)
+
+                        mlr_results = mlr_data.copy()
+                        mlr_results["Predicted " + str(mlr_target)] = mlr_predictions
+                        mlr_results["Residual"] = mlr_residuals
+                        st.subheader("Prediction Results")
+                        st.dataframe(mlr_results.head(50), width="stretch")
+                        st.download_button(
+                            "Download Multiple Regression Results",
+                            mlr_results.to_csv().encode("utf-8"),
+                            "multiple_linear_regression_results.csv",
+                            "text/csv",
+                            key="download_multiple_linear_regression_results"
+                        )
+                        st.caption(
+                            "This model describes linear relationships in the selected "
+                            "data; it does not establish causation. Correlated predictors, "
+                            "outliers and non-linear patterns can affect the results."
+                        )
+                    else:
+                        st.warning(
+                            "The selected predictors are linearly dependent or "
+                            "redundant. Remove one or more predictors and try again."
+                        )
+                else:
+                    st.info(
+                        f"At least {required_rows} complete records are required "
+                        "for the selected number of predictors."
+                    )
+            else:
+                st.info("Select at least one predictor column.")
+        else:
+            st.info(
+                "Multiple linear regression requires at least two numerical columns."
+            )
+
+
     st.divider()
     st.success("Dataset analysis finished.")
 
