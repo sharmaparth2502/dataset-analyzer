@@ -6753,3 +6753,156 @@ if uploaded_file is not None:
 
 else:
     st.info("Upload a CSV file to get started.")
+
+
+    # Spearman Rank Correlation Analysis
+    with st.expander("Spearman Rank Correlation Analysis"):
+        if len(numerical_columns) >= 2:
+            st.write(
+                "Measure monotonic relationships between numerical columns "
+                "using Spearman rank correlation. Unlike Pearson correlation, "
+                "this method works with ranked values and can identify "
+                "monotonic relationships that are not necessarily linear."
+            )
+
+            spearman_data = (
+                df[numerical_columns]
+                .replace([np.inf, -np.inf], np.nan)
+            )
+            spearman_matrix = spearman_data.corr(method="spearman")
+
+            st.subheader("Spearman Correlation Matrix")
+            st.dataframe(spearman_matrix.round(3), width="stretch")
+
+            valid_pairs = []
+            for first_index, first_column in enumerate(numerical_columns):
+                for second_column in numerical_columns[first_index + 1:]:
+                    correlation_value = spearman_matrix.loc[
+                        first_column, second_column
+                    ]
+                    if pd.notna(correlation_value):
+                        valid_pairs.append({
+                            "First Column": first_column,
+                            "Second Column": second_column,
+                            "Spearman Correlation": float(correlation_value)
+                        })
+
+            if valid_pairs:
+                pair_summary = pd.DataFrame(valid_pairs)
+                pair_summary["Absolute Correlation"] = (
+                    pair_summary["Spearman Correlation"].abs()
+                )
+                pair_summary = pair_summary.sort_values(
+                    "Absolute Correlation", ascending=False
+                )
+
+                st.subheader("Strongest Rank Relationships")
+                st.dataframe(
+                    pair_summary.drop(columns=["Absolute Correlation"]).head(20)
+                    .round(3),
+                    hide_index=True,
+                    width="stretch"
+                )
+
+                st.download_button(
+                    "Download Spearman Correlation Results",
+                    pair_summary.drop(
+                        columns=["Absolute Correlation"]
+                    ).to_csv(index=False).encode("utf-8"),
+                    "spearman_correlation_results.csv",
+                    "text/csv",
+                    key="download_spearman_correlation"
+                )
+
+                st.subheader("Compare Two Columns")
+                pair_col1, pair_col2 = st.columns(2)
+
+                with pair_col1:
+                    spearman_x = st.selectbox(
+                        "First numerical column",
+                        numerical_columns,
+                        key="spearman_first_column"
+                    )
+
+                spearman_y_options = [
+                    column for column in numerical_columns
+                    if column != spearman_x
+                ]
+
+                with pair_col2:
+                    spearman_y = st.selectbox(
+                        "Second numerical column",
+                        spearman_y_options,
+                        key="spearman_second_column"
+                    )
+
+                paired_spearman_data = (
+                    spearman_data[[spearman_x, spearman_y]]
+                    .dropna()
+                )
+
+                if len(paired_spearman_data) >= 2:
+                    pearson_value = paired_spearman_data[spearman_x].corr(
+                        paired_spearman_data[spearman_y],
+                        method="pearson"
+                    )
+                    spearman_value = paired_spearman_data[spearman_x].corr(
+                        paired_spearman_data[spearman_y],
+                        method="spearman"
+                    )
+
+                    metric_col1, metric_col2, metric_col3 = st.columns(3)
+                    metric_col1.metric(
+                        "Spearman Correlation",
+                        f"{spearman_value:.3f}"
+                        if pd.notna(spearman_value) else "N/A"
+                    )
+                    metric_col2.metric(
+                        "Pearson Correlation",
+                        f"{pearson_value:.3f}"
+                        if pd.notna(pearson_value) else "N/A"
+                    )
+                    metric_col3.metric(
+                        "Paired Observations",
+                        len(paired_spearman_data)
+                    )
+
+                    fig, ax = plt.subplots(
+                        figsize=(chart_width, chart_height)
+                    )
+                    ax.scatter(
+                        paired_spearman_data[spearman_x],
+                        paired_spearman_data[spearman_y],
+                        alpha=0.6
+                    )
+                    ax.set_xlabel(spearman_x)
+                    ax.set_ylabel(spearman_y)
+                    ax.set_title(
+                        f"Rank Relationship: {spearman_x} vs {spearman_y}"
+                    )
+                    if show_grid:
+                        ax.grid(linestyle="--", alpha=0.4)
+                    fig.tight_layout()
+                    st.pyplot(fig)
+                    plt.close(fig)
+
+                    st.caption(
+                        "Correlation describes association, not causation. "
+                        "Spearman measures monotonic association; Pearson "
+                        "measures linear association. Ties and small samples "
+                        "can affect interpretation."
+                    )
+                else:
+                    st.info(
+                        "At least two paired, non-missing observations are "
+                        "needed to compare these columns."
+                    )
+            else:
+                st.info(
+                    "No valid pairwise numerical correlations could be calculated."
+                )
+        else:
+            st.info(
+                "At least two numerical columns are needed for Spearman "
+                "rank correlation analysis."
+            )
