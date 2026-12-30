@@ -6906,3 +6906,119 @@ else:
                 "At least two numerical columns are needed for Spearman "
                 "rank correlation analysis."
             )
+
+
+    # Jarque-Bera Normality Test
+    with st.expander("Jarque-Bera Normality Test"):
+        if numerical_columns:
+            st.write(
+                "Assess whether numerical columns are consistent with a "
+                "normal distribution using skewness and excess kurtosis."
+            )
+            alpha = st.selectbox(
+                "Significance level",
+                [0.01, 0.05, 0.10],
+                index=1,
+                key="jarque_bera_alpha"
+            )
+
+            normality_results = []
+
+            for column in numerical_columns:
+                values = (
+                    df[column]
+                    .replace([np.inf, -np.inf], np.nan)
+                    .dropna()
+                )
+
+                if len(values) >= 8 and values.nunique() > 1:
+                    skewness = float(values.skew())
+                    excess_kurtosis = float(values.kurtosis())
+
+                    if np.isfinite(skewness) and np.isfinite(excess_kurtosis):
+                        jb_statistic = (
+                            len(values) / 6
+                        ) * (
+                            skewness ** 2
+                            + (excess_kurtosis ** 2) / 4
+                        )
+                        p_value = math.exp(-jb_statistic / 2)
+
+                        normality_results.append({
+                            "Column": column,
+                            "Valid Values": len(values),
+                            "Skewness": skewness,
+                            "Excess Kurtosis": excess_kurtosis,
+                            "Jarque-Bera Statistic": jb_statistic,
+                            "Approx. p-value": p_value,
+                            "Result": (
+                                "Evidence against normality"
+                                if p_value < alpha
+                                else "Insufficient evidence against normality"
+                            )
+                        })
+                    else:
+                        normality_results.append({
+                            "Column": column,
+                            "Valid Values": len(values),
+                            "Skewness": np.nan,
+                            "Excess Kurtosis": np.nan,
+                            "Jarque-Bera Statistic": np.nan,
+                            "Approx. p-value": np.nan,
+                            "Result": "Could not calculate"
+                        })
+                else:
+                    normality_results.append({
+                        "Column": column,
+                        "Valid Values": len(values),
+                        "Skewness": np.nan,
+                        "Excess Kurtosis": np.nan,
+                        "Jarque-Bera Statistic": np.nan,
+                        "Approx. p-value": np.nan,
+                        "Result": (
+                            "Needs at least 8 valid values and "
+                            "more than one distinct value"
+                        )
+                    })
+
+            normality_df = pd.DataFrame(normality_results)
+
+            st.subheader("Normality Test Results")
+            st.dataframe(
+                normality_df.round(4),
+                hide_index=True,
+                width="stretch"
+            )
+
+            testable_results = normality_df[
+                normality_df["Approx. p-value"].notna()
+            ]
+
+            if not testable_results.empty:
+                st.subheader("Jarque-Bera Statistics")
+                chart_data = testable_results.set_index("Column")[
+                    "Jarque-Bera Statistic"
+                ]
+                st.bar_chart(chart_data)
+
+            st.download_button(
+                "Download Normality Test Report",
+                normality_df.to_csv(index=False).encode("utf-8"),
+                "jarque_bera_normality_report.csv",
+                "text/csv",
+                key="download_jarque_bera_report"
+            )
+
+            st.caption(
+                "The p-value uses the large-sample chi-square approximation "
+                "with 2 degrees of freedom. Small samples, outliers, and "
+                "dependent observations can affect the result. A significant "
+                "result indicates departure from normality; it does not "
+                "identify the cause or prove that every analysis requiring "
+                "normality is unsuitable."
+            )
+        else:
+            st.info(
+                "At least one numerical column is needed for the "
+                "Jarque-Bera normality test."
+            )
