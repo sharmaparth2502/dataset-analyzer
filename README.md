@@ -21,7 +21,9 @@ A Streamlit-based application for exploring, analyzing, visualizing, comparing, 
 ### Statistical analysis
 - Descriptive and robust numerical statistics
 - Correlation, partial correlation, covariance, and association analysis
+- Pearson and Spearman rank-correlation analysis, including comparison of selected variable pairs
 - Hypothesis tests, permutation tests, confidence intervals, and ANOVA
+- Normality assessment using the Jarque-Bera test, with skewness and kurtosis statistics
 - Outlier detection and distribution diagnostics
 - Principal Component Analysis (PCA)
 - Benford's Law leading-digit comparison
@@ -102,6 +104,8 @@ Open the local URL displayed in the terminal, usually `http://localhost:8501`.
 - Regression analyses use complete, valid observations for the selected columns. The available fit metrics describe the fitted data and should not be treated as proof of causation or guaranteed predictive performance.
 - Time-series tools generally use the current row order. Sort the data chronologically before using them when appropriate.
 - Statistical outputs are exploratory and should be interpreted in the context of the dataset. For example, a deviation from Benford's Law is not evidence of wrongdoing by itself.
+- Spearman correlation measures monotonic association, while Pearson correlation measures linear association; neither establishes causation.
+- The Jarque-Bera test evaluates departures from normality using skewness and kurtosis. Its reported p-value uses a large-sample chi-square approximation, so interpret results carefully for small samples or dependent observations.
 - The app does not upload datasets to a separate service; processing is performed by the running Streamlit application.
 
 ## Project structure
