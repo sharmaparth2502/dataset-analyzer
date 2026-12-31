@@ -7022,3 +7022,149 @@ else:
                 "At least one numerical column is needed for the "
                 "Jarque-Bera normality test."
             )
+
+    # Chi-Square Test of Independence
+    with st.expander("Chi-Square Test of Independence"):
+        if len(categorical_columns) >= 2:
+            st.write(
+                "Test whether two categorical columns are statistically associated. "
+                "The p-value is an approximation based on the chi-square distribution."
+            )
+
+            chi_col1, chi_col2 = st.columns(2)
+            with chi_col1:
+                chi_first = st.selectbox(
+                    "First categorical column",
+                    categorical_columns,
+                    key="chi_square_first_column"
+                )
+            chi_second_options = [
+                column for column in categorical_columns if column != chi_first
+            ]
+            with chi_col2:
+                chi_second = st.selectbox(
+                    "Second categorical column",
+                    chi_second_options,
+                    key="chi_square_second_column"
+                )
+
+            chi_data = df[[chi_first, chi_second]].copy()
+            chi_data[chi_first] = chi_data[chi_first].fillna("Missing").astype(str)
+            chi_data[chi_second] = chi_data[chi_second].fillna("Missing").astype(str)
+            contingency_table = pd.crosstab(
+                chi_data[chi_first], chi_data[chi_second]
+            )
+
+            st.subheader("Observed Frequency Table")
+            st.dataframe(contingency_table, width="stretch")
+
+            if contingency_table.shape[0] >= 2 and contingency_table.shape[1] >= 2:
+                observed = contingency_table.to_numpy(dtype=float)
+                row_totals = observed.sum(axis=1, keepdims=True)
+                column_totals = observed.sum(axis=0, keepdims=True)
+                total_observations = observed.sum()
+                expected = row_totals @ column_totals / total_observations
+
+                chi_statistic = float(
+                    np.sum((observed - expected) ** 2 / expected)
+                )
+                degrees_freedom = int(
+                    (contingency_table.shape[0] - 1)
+                    * (contingency_table.shape[1] - 1)
+                )
+
+                # Wilson-Hilferty approximation to the chi-square survival probability.
+                if chi_statistic <= 0:
+                    approximate_p_value = 1.0
+                else:
+                    z_score = (
+                        (chi_statistic / degrees_freedom) ** (1 / 3)
+                        - (1 - 2 / (9 * degrees_freedom))
+                    ) / math.sqrt(2 / (9 * degrees_freedom))
+                    approximate_p_value = 0.5 * math.erfc(
+                        z_score / math.sqrt(2)
+                    )
+
+                minimum_dimension = min(
+                    contingency_table.shape[0] - 1,
+                    contingency_table.shape[1] - 1
+                )
+                cramers_v = math.sqrt(
+                    chi_statistic / (total_observations * minimum_dimension)
+                )
+
+                expected_table = pd.DataFrame(
+                    expected,
+                    index=contingency_table.index,
+                    columns=contingency_table.columns
+                )
+
+                result_col1, result_col2, result_col3 = st.columns(3)
+                result_col1.metric("Chi-Square Statistic", f"{chi_statistic:.4f}")
+                result_col2.metric("Degrees of Freedom", degrees_freedom)
+                result_col3.metric("Approx. p-value", f"{approximate_p_value:.4f}")
+
+                st.metric("Cramer's V", f"{cramers_v:.4f}")
+
+                significance_level = st.selectbox(
+                    "Significance level",
+                    [0.01, 0.05, 0.10],
+                    index=1,
+                    key="chi_square_significance_level"
+                )
+                if approximate_p_value < significance_level:
+                    st.success(
+                        "The result provides evidence of an association "
+                        "between the selected categorical columns."
+                    )
+                else:
+                    st.info(
+                        "The result does not provide sufficient evidence of "
+                        "an association at the selected significance level."
+                    )
+
+                st.subheader("Expected Frequency Table")
+                st.dataframe(expected_table.round(2), width="stretch")
+
+                low_expected_count = int((expected < 5).sum())
+                if low_expected_count:
+                    st.warning(
+                        f"{low_expected_count} expected cell(s) are below 5. "
+                        "The chi-square approximation may be unreliable when "
+                        "expected frequencies are small."
+                    )
+
+                chi_report = pd.DataFrame([{
+                    "First Column": chi_first,
+                    "Second Column": chi_second,
+                    "Observations": int(total_observations),
+                    "Chi-Square Statistic": chi_statistic,
+                    "Degrees of Freedom": degrees_freedom,
+                    "Approx. p-value": approximate_p_value,
+                    "Cramer's V": cramers_v,
+                    "Significance Level": significance_level,
+                    "Expected Cells Below 5": low_expected_count
+                }])
+                st.download_button(
+                    "Download Chi-Square Test Report",
+                    chi_report.to_csv(index=False).encode("utf-8"),
+                    "chi_square_independence_report.csv",
+                    "text/csv",
+                    key="download_chi_square_report"
+                )
+            else:
+                st.info(
+                    "Both selected columns must contain at least two "
+                    "distinct categories in the available records."
+                )
+        else:
+            st.info(
+                "At least two categorical columns are needed for the "
+                "Chi-Square Test of Independence."
+            )
+
+    st.caption(
+        "The p-value is estimated using the Wilson-Hilferty approximation "
+        "to the chi-square distribution. Cramer's V describes association "
+        "strength. Association does not imply causation."
+    )
