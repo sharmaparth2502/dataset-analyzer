@@ -7168,3 +7168,196 @@ else:
         "to the chi-square distribution. Cramer's V describes association "
         "strength. Association does not imply causation."
     )
+
+    # Kruskal-Wallis H Test
+    with st.expander("Kruskal-Wallis H Test"):
+        if numerical_columns and categorical_columns:
+            st.write(
+                "Compare a numerical variable across two or more independent "
+                "groups using a rank-based test. This test does not require "
+                "the numerical values in each group to follow a normal distribution."
+            )
+
+            kw_col1, kw_col2 = st.columns(2)
+            with kw_col1:
+                kw_value_column = st.selectbox(
+                    "Numerical column to compare",
+                    numerical_columns,
+                    key="kruskal_value_column"
+                )
+            with kw_col2:
+                kw_group_column = st.selectbox(
+                    "Column defining groups",
+                    categorical_columns,
+                    key="kruskal_group_column"
+                )
+
+            kw_data = df[[kw_value_column, kw_group_column]].copy()
+            kw_data[kw_value_column] = pd.to_numeric(
+                kw_data[kw_value_column], errors="coerce"
+            )
+            kw_data[kw_value_column] = kw_data[kw_value_column].replace(
+                [np.inf, -np.inf], np.nan
+            )
+            kw_data = kw_data.dropna(subset=[kw_value_column, kw_group_column])
+            kw_data[kw_group_column] = kw_data[kw_group_column].astype(str)
+
+            group_sizes = kw_data.groupby(kw_group_column)[
+                kw_value_column
+            ].size()
+            eligible_groups = group_sizes[group_sizes >= 2].index.tolist()
+            kw_data = kw_data[
+                kw_data[kw_group_column].isin(eligible_groups)
+            ].copy()
+
+            if len(eligible_groups) >= 2:
+                kw_data["Rank"] = kw_data[kw_value_column].rank(
+                    method="average"
+                )
+
+                group_summary = (
+                    kw_data.groupby(kw_group_column)[kw_value_column]
+                    .agg(["count", "mean", "median", "std", "min", "max"])
+                    .reset_index()
+                    .rename(columns={
+                        kw_group_column: "Group",
+                        "count": "Count",
+                        "mean": "Mean",
+                        "median": "Median",
+                        "std": "Standard Deviation",
+                        "min": "Minimum",
+                        "max": "Maximum"
+                    })
+                )
+
+                total_n = len(kw_data)
+                rank_sum_by_group = kw_data.groupby(kw_group_column)[
+                    "Rank"
+                ].sum()
+                group_n = kw_data.groupby(kw_group_column)["Rank"].count()
+
+                h_statistic = (
+                    12 / (total_n * (total_n + 1))
+                ) * sum(
+                    (rank_sum_by_group[group] ** 2) / group_n[group]
+                    for group in eligible_groups
+                ) - 3 * (total_n + 1)
+
+                tie_counts = kw_data[kw_value_column].value_counts()
+                tie_sum = sum(
+                    int(count) ** 3 - int(count)
+                    for count in tie_counts
+                )
+                tie_denominator = total_n ** 3 - total_n
+                tie_correction = (
+                    1 - tie_sum / tie_denominator
+                    if tie_denominator > 0 else 1.0
+                )
+
+                if tie_correction > 0:
+                    h_statistic = max(0.0, float(h_statistic / tie_correction))
+                    degrees_freedom = len(eligible_groups) - 1
+
+                    # Wilson-Hilferty approximation to the chi-square survival probability.
+                    if h_statistic <= 0:
+                        approximate_p_value = 1.0
+                    else:
+                        z_score = (
+                            (h_statistic / degrees_freedom) ** (1 / 3)
+                            - (1 - 2 / (9 * degrees_freedom))
+                        ) / math.sqrt(2 / (9 * degrees_freedom))
+                        approximate_p_value = 0.5 * math.erfc(
+                            z_score / math.sqrt(2)
+                        )
+
+                    st.subheader("Group Summary")
+                    st.dataframe(
+                        group_summary.round(4),
+                        hide_index=True,
+                        width="stretch"
+                    )
+
+                    result_col1, result_col2, result_col3 = st.columns(3)
+                    result_col1.metric("H Statistic", f"{h_statistic:.4f}")
+                    result_col2.metric("Degrees of Freedom", degrees_freedom)
+                    result_col3.metric("Approx. p-value", f"{approximate_p_value:.4f}")
+
+                    kw_alpha = st.selectbox(
+                        "Significance level",
+                        [0.01, 0.05, 0.10],
+                        index=1,
+                        key="kruskal_significance_level"
+                    )
+                    if approximate_p_value < kw_alpha:
+                        st.success(
+                            "At least one group differs in its value "
+                            "distribution at the selected significance level."
+                        )
+                    else:
+                        st.info(
+                            "The test does not provide sufficient evidence "
+                            "of a difference between the group distributions "
+                            "at the selected significance level."
+                        )
+
+                    fig, ax = plt.subplots(
+                        figsize=(chart_width, chart_height)
+                    )
+                    plot_groups = [
+                        kw_data.loc[
+                            kw_data[kw_group_column] == group,
+                            kw_value_column
+                        ].to_numpy()
+                        for group in eligible_groups
+                    ]
+                    ax.boxplot(plot_groups, tick_labels=eligible_groups)
+                    ax.set_title(f"{kw_value_column} by {kw_group_column}")
+                    ax.set_xlabel(kw_group_column)
+                    ax.set_ylabel(kw_value_column)
+                    ax.tick_params(axis="x", rotation=30)
+                    if show_grid:
+                        ax.grid(axis="y", linestyle="--", alpha=0.4)
+                    fig.tight_layout()
+                    st.pyplot(fig)
+                    plt.close(fig)
+
+                    kw_report = pd.DataFrame([{
+                        "Numerical Column": kw_value_column,
+                        "Group Column": kw_group_column,
+                        "Groups Compared": len(eligible_groups),
+                        "Valid Observations": total_n,
+                        "H Statistic": h_statistic,
+                        "Degrees of Freedom": degrees_freedom,
+                        "Approx. p-value": approximate_p_value,
+                        "Significance Level": kw_alpha,
+                        "Tie Correction Factor": tie_correction
+                    }])
+                    st.download_button(
+                        "Download Kruskal-Wallis Test Report",
+                        kw_report.to_csv(index=False).encode("utf-8"),
+                        "kruskal_wallis_test_report.csv",
+                        "text/csv",
+                        key="download_kruskal_wallis_report"
+                    )
+                else:
+                    st.info(
+                        "All included numerical values are identical, so "
+                        "the Kruskal-Wallis statistic cannot be calculated."
+                    )
+            else:
+                st.info(
+                    "At least two groups with two or more valid numerical "
+                    "observations each are required."
+                )
+        else:
+            st.info(
+                "The Kruskal-Wallis test requires at least one numerical "
+                "column and one categorical column."
+            )
+
+    st.caption(
+        "The p-value uses a Wilson-Hilferty approximation to the chi-square "
+        "distribution. A significant result indicates that at least one "
+        "group distribution differs; it does not identify which groups differ. "
+        "The test assumes independent observations."
+    )
