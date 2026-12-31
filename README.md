@@ -23,6 +23,13 @@ A Streamlit-based application for exploring, analyzing, visualizing, comparing, 
 - Correlation, partial correlation, covariance, and association analysis
 - Pearson and Spearman rank-correlation analysis, including comparison of selected variable pairs
 - Hypothesis tests, permutation tests, confidence intervals, and ANOVA
+- Chi-Square Test of Independence with observed and expected frequency tables, Cramer's V, and an approximate p-value
+- Kruskal-Wallis H Test for comparing independent groups, including tie correction, group summaries, and a box plot
+- Mann-Whitney U Test for comparing two independent groups, with tie and continuity corrections
+- Friedman Test for comparing three or more related measurements, including tie correction
+- Fisher's Exact Test for association in a selected 2 × 2 categorical contingency table
+- Levene Test for assessing equality of variances across groups
+- Wilcoxon Signed-Rank Test for comparing paired numerical measurements
 - Normality assessment using the Jarque-Bera test, with skewness and kurtosis statistics
 - Outlier detection and distribution diagnostics
 - Principal Component Analysis (PCA)
@@ -106,6 +113,10 @@ Open the local URL displayed in the terminal, usually `http://localhost:8501`.
 - Statistical outputs are exploratory and should be interpreted in the context of the dataset. For example, a deviation from Benford's Law is not evidence of wrongdoing by itself.
 - Spearman correlation measures monotonic association, while Pearson correlation measures linear association; neither establishes causation.
 - The Jarque-Bera test evaluates departures from normality using skewness and kurtosis. Its reported p-value uses a large-sample chi-square approximation, so interpret results carefully for small samples or dependent observations.
+- Some statistical tests report approximate p-values based on large-sample normal or chi-square distributions rather than exact small-sample calculations. Check the explanation shown by each test and interpret results in light of sample size and test assumptions.
+- The Chi-Square and Fisher's Exact tests assess association between categorical variables; they do not establish causation. Fisher's Exact Test is limited to a selected 2 × 2 table.
+- The Kruskal-Wallis and Mann-Whitney tests compare independent groups, while the Friedman and Wilcoxon signed-rank tests are intended for related or paired measurements. Choose a test that matches the study design and observation structure.
+- Levene's test assesses whether group variances are equal; it does not test whether group means are equal.
 - The app does not upload datasets to a separate service; processing is performed by the running Streamlit application.
 
 ## Project structure
