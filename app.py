@@ -7643,3 +7643,97 @@ else:
             st.info("At least two categorical columns are required.")
         st.caption("The two-sided p-value sums table probabilities no greater than the observed table probability, conditional on the margins. The test applies only to the selected 2 × 2 table.")
 
+
+
+    # Levene Test for Equal Variances
+    with st.expander("Levene Test for Equal Variances"):
+        if numerical_columns and categorical_columns:
+            st.write("Assess whether the spread of a numerical variable is similar across independent groups. The median-centred version is used for robustness.")
+            lev_col1, lev_col2 = st.columns(2)
+            with lev_col1:
+                lev_value_column = st.selectbox("Numerical column", numerical_columns, key="levene_value_column")
+            with lev_col2:
+                lev_group_column = st.selectbox("Group column", categorical_columns, key="levene_group_column")
+            lev_data = df[[lev_value_column, lev_group_column]].copy()
+            lev_data[lev_value_column] = pd.to_numeric(lev_data[lev_value_column], errors="coerce")
+            lev_data[lev_value_column] = lev_data[lev_value_column].replace([np.inf, -np.inf], np.nan)
+            lev_data = lev_data.dropna()
+            lev_groups = []
+            lev_labels = []
+            for label, group in lev_data.groupby(lev_group_column):
+                vals = group[lev_value_column].to_numpy(dtype=float)
+                if len(vals) >= 2:
+                    lev_groups.append(vals)
+                    lev_labels.append(str(label))
+            if len(lev_groups) >= 2:
+                deviations = [np.abs(values - np.median(values)) for values in lev_groups]
+                group_sizes = np.array([len(values) for values in deviations], dtype=float)
+                group_means = np.array([values.mean() for values in deviations])
+                total_n = int(group_sizes.sum())
+                grand_mean = float(np.concatenate(deviations).mean())
+                between = float(np.sum(group_sizes * (group_means - grand_mean) ** 2))
+                within = float(sum(np.sum((values - mean) ** 2) for values, mean in zip(deviations, group_means)))
+                df1 = len(lev_groups) - 1
+                df2 = total_n - len(lev_groups)
+                if df2 > 0 and within > 0:
+                    f_stat = (between / df1) / (within / df2)
+                    x = (df1 * f_stat) / (df1 * f_stat + df2) if f_stat >= 0 else 0.0
+                    # Regularized incomplete beta I_x(df1/2, df2/2), via continued fraction.
+                    def beta_continued_fraction(a, b, x):
+                        max_iter, eps, tiny = 200, 3e-14, 1e-300
+                        qab, qap, qam = a + b, a + 1, a - 1
+                        c_val, d_val = 1.0, 1.0 - qab * x / qap
+                        if abs(d_val) < tiny:
+                            d_val = tiny
+                        d_val = 1.0 / d_val
+                        h_val = d_val
+                        for m in range(1, max_iter + 1):
+                            m2 = 2 * m
+                            aa = m * (b - m) * x / ((qam + m2) * (a + m2))
+                            d_val = 1.0 + aa * d_val
+                            if abs(d_val) < tiny: d_val = tiny
+                            c_val = 1.0 + aa / c_val
+                            if abs(c_val) < tiny: c_val = tiny
+                            d_val = 1.0 / d_val
+                            h_val *= d_val * c_val
+                            aa = -(a + m) * (qab + m) * x / ((a + m2) * (qap + m2))
+                            d_val = 1.0 + aa * d_val
+                            if abs(d_val) < tiny: d_val = tiny
+                            c_val = 1.0 + aa / c_val
+                            if abs(c_val) < tiny: c_val = tiny
+                            d_val = 1.0 / d_val
+                            delta = d_val * c_val
+                            h_val *= delta
+                            if abs(delta - 1.0) < eps:
+                                break
+                        return h_val
+                    def regularized_beta(x_value, a_value, b_value):
+                        if x_value <= 0: return 0.0
+                        if x_value >= 1: return 1.0
+                        log_term = (math.lgamma(a_value + b_value) - math.lgamma(a_value) - math.lgamma(b_value) + a_value * math.log(x_value) + b_value * math.log1p(-x_value))
+                        front = math.exp(log_term)
+                        if x_value < (a_value + 1) / (a_value + b_value + 2):
+                            return front * beta_continued_fraction(a_value, b_value, x_value) / a_value
+                        return 1 - front * beta_continued_fraction(b_value, a_value, 1 - x_value) / b_value
+                    approx_p = max(0.0, min(1.0, 1 - regularized_beta(x, df1 / 2, df2 / 2)))
+                    metric1, metric2, metric3 = st.columns(3)
+                    metric1.metric("Levene Statistic", f"{f_stat:.4f}")
+                    metric2.metric("Approx. p-value", f"{approx_p:.6f}")
+                    metric3.metric("Groups Compared", len(lev_groups))
+                    lev_summary = pd.DataFrame({"Group": lev_labels, "Count": [len(v) for v in lev_groups], "Median": [float(np.median(v)) for v in lev_groups], "Standard Deviation": [float(np.std(v, ddof=1)) for v in lev_groups]})
+                    st.dataframe(lev_summary.round(4), hide_index=True, width="stretch")
+                    lev_alpha = st.selectbox("Significance level", [0.01, 0.05, 0.10], index=1, key="levene_alpha")
+                    if approx_p < lev_alpha:
+                        st.warning("Evidence suggests that group variances are not all equal.")
+                    else:
+                        st.success("There is insufficient evidence that group variances differ.")
+                    report = pd.DataFrame([{"Numerical Column": lev_value_column, "Group Column": lev_group_column, "Groups Compared": len(lev_groups), "Levene Statistic": f_stat, "Numerator df": df1, "Denominator df": df2, "Approx. p-value": approx_p, "Significance Level": lev_alpha}])
+                    st.download_button("Download Levene Test Report", report.to_csv(index=False).encode("utf-8"), "levene_test_report.csv", "text/csv", key="download_levene_report")
+                else:
+                    st.info("The selected data do not have enough variation to calculate the test.")
+            else:
+                st.info("At least two groups with two or more valid observations each are required.")
+        else:
+            st.info("The Levene test requires a numerical column and a categorical grouping column.")
+        st.caption("This implementation uses median-centred absolute deviations (Brown-Forsythe form) and an F-distribution approximation. Independent observations are assumed.")
+
