@@ -7361,3 +7361,118 @@ else:
         "group distribution differs; it does not identify which groups differ. "
         "The test assumes independent observations."
     )
+
+
+    # Mann-Whitney U Test
+    with st.expander("Mann-Whitney U Test"):
+        if numerical_columns and categorical_columns:
+            st.write(
+                "Compare a numerical variable between two independent groups "
+                "using ranks. This is a non-parametric alternative to a two-sample t-test."
+            )
+            col1, col2 = st.columns(2)
+            with col1:
+                mw_value_column = st.selectbox(
+                    "Numerical column", numerical_columns,
+                    key="mann_whitney_value_column"
+                )
+            with col2:
+                mw_group_column = st.selectbox(
+                    "Group column", categorical_columns,
+                    key="mann_whitney_group_column"
+                )
+
+            mw_groups = df[mw_group_column].dropna().unique().tolist()
+            if len(mw_groups) >= 2:
+                group_a = st.selectbox(
+                    "First group", mw_groups, key="mann_whitney_group_a"
+                )
+                group_b_options = [value for value in mw_groups if value != group_a]
+                group_b = st.selectbox(
+                    "Second group", group_b_options,
+                    key="mann_whitney_group_b"
+                )
+                mw_data = df[[mw_value_column, mw_group_column]].copy()
+                mw_data[mw_value_column] = pd.to_numeric(
+                    mw_data[mw_value_column], errors="coerce"
+                )
+                mw_data[mw_value_column] = mw_data[mw_value_column].replace(
+                    [np.inf, -np.inf], np.nan
+                )
+                mw_data = mw_data.dropna()
+                values_a = mw_data.loc[
+                    mw_data[mw_group_column] == group_a, mw_value_column
+                ].to_numpy(dtype=float)
+                values_b = mw_data.loc[
+                    mw_data[mw_group_column] == group_b, mw_value_column
+                ].to_numpy(dtype=float)
+
+                if len(values_a) >= 2 and len(values_b) >= 2:
+                    combined = np.concatenate([values_a, values_b])
+                    ranks = pd.Series(combined).rank(method="average").to_numpy()
+                    n_a, n_b = len(values_a), len(values_b)
+                    u_a = float(ranks[:n_a].sum() - n_a * (n_a + 1) / 2)
+                    u_b = float(n_a * n_b - u_a)
+                    u_statistic = min(u_a, u_b)
+                    _, tie_counts = np.unique(combined, return_counts=True)
+                    tie_term = float(np.sum(tie_counts ** 3 - tie_counts))
+                    total_n = n_a + n_b
+                    variance_u = (
+                        n_a * n_b / 12
+                    ) * (
+                        total_n + 1 - tie_term / (total_n * (total_n - 1))
+                    )
+                    if variance_u > 0:
+                        mean_u = n_a * n_b / 2
+                        z_value = (abs(u_statistic - mean_u) - 0.5) / math.sqrt(variance_u)
+                        z_value = max(0.0, z_value)
+                        approx_p = math.erfc(z_value / math.sqrt(2))
+                        result_col1, result_col2, result_col3 = st.columns(3)
+                        result_col1.metric("U Statistic", f"{u_statistic:.3f}")
+                        result_col2.metric("Approx. p-value", f"{approx_p:.5f}")
+                        result_col3.metric("Observations", total_n)
+                        summary = pd.DataFrame({
+                            "Group": [str(group_a), str(group_b)],
+                            "Count": [n_a, n_b],
+                            "Median": [float(np.median(values_a)), float(np.median(values_b))],
+                            "Mean Rank": [float(ranks[:n_a].mean()), float(ranks[n_a:].mean())]
+                        })
+                        st.dataframe(summary.round(4), hide_index=True, width="stretch")
+                        mw_alpha = st.selectbox(
+                            "Significance level", [0.01, 0.05, 0.10], index=1,
+                            key="mann_whitney_alpha"
+                        )
+                        if approx_p < mw_alpha:
+                            st.success("The groups show evidence of different distributions at the selected significance level.")
+                        else:
+                            st.info("There is insufficient evidence of a distribution difference at the selected significance level.")
+                        report = pd.DataFrame([{
+                            "Numerical Column": mw_value_column,
+                            "Group Column": mw_group_column,
+                            "First Group": str(group_a),
+                            "Second Group": str(group_b),
+                            "First Group Count": n_a,
+                            "Second Group Count": n_b,
+                            "U Statistic": u_statistic,
+                            "Approx. p-value": approx_p,
+                            "Significance Level": mw_alpha
+                        }])
+                        st.download_button(
+                            "Download Mann-Whitney Test Report",
+                            report.to_csv(index=False).encode("utf-8"),
+                            "mann_whitney_test_report.csv", "text/csv",
+                            key="download_mann_whitney_report"
+                        )
+                    else:
+                        st.info("The test could not be calculated because all pooled values are tied.")
+                else:
+                    st.info("Each selected group needs at least two valid numerical observations.")
+            else:
+                st.info("The selected group column must contain at least two categories.")
+        else:
+            st.info("The Mann-Whitney test requires a numerical column and a categorical column.")
+        st.caption(
+            "The p-value is a large-sample normal approximation with tie correction and continuity correction. "
+            "Observations should be independent; exact small-sample p-values are not calculated."
+        )
+
