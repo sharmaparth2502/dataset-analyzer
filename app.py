@@ -7561,3 +7561,85 @@ else:
             "The p-value uses a chi-square approximation; a significant result does not identify which conditions differ."
         )
 
+
+
+    # Fisher Exact Test
+    with st.expander("Fisher Exact Test"):
+        if len(categorical_columns) >= 2:
+            st.write("Evaluate association in a selected 2 × 2 categorical contingency table using an exact probability calculation.")
+            f_col1, f_col2 = st.columns(2)
+            with f_col1:
+                fisher_first = st.selectbox(
+                    "First categorical column", categorical_columns,
+                    key="fisher_first_column"
+                )
+            fisher_second_options = [c for c in categorical_columns if c != fisher_first]
+            with f_col2:
+                fisher_second = st.selectbox(
+                    "Second categorical column", fisher_second_options,
+                    key="fisher_second_column"
+                )
+            fisher_data = df[[fisher_first, fisher_second]].dropna().copy()
+            first_categories = fisher_data[fisher_first].unique().tolist()
+            second_categories = fisher_data[fisher_second].unique().tolist()
+            if len(first_categories) >= 2 and len(second_categories) >= 2:
+                f_a = st.selectbox("First category from first column", first_categories, key="fisher_a")
+                f_b_options = [v for v in first_categories if v != f_a]
+                f_b = st.selectbox("Second category from first column", f_b_options, key="fisher_b")
+                f_c = st.selectbox("First category from second column", second_categories, key="fisher_c")
+                f_d_options = [v for v in second_categories if v != f_c]
+                f_d = st.selectbox("Second category from second column", f_d_options, key="fisher_d")
+                f11 = int(((fisher_data[fisher_first] == f_a) & (fisher_data[fisher_second] == f_c)).sum())
+                f12 = int(((fisher_data[fisher_first] == f_a) & (fisher_data[fisher_second] == f_d)).sum())
+                f21 = int(((fisher_data[fisher_first] == f_b) & (fisher_data[fisher_second] == f_c)).sum())
+                f22 = int(((fisher_data[fisher_first] == f_b) & (fisher_data[fisher_second] == f_d)).sum())
+                table_2x2 = np.array([[f11, f12], [f21, f22]], dtype=int)
+                st.subheader("Selected 2 × 2 Contingency Table")
+                st.dataframe(pd.DataFrame(table_2x2, index=[str(f_a), str(f_b)], columns=[str(f_c), str(f_d)]), width="stretch")
+                a, b, c, d = f11, f12, f21, f22
+                row1, row2 = a + b, c + d
+                col1, col2 = a + c, b + d
+                total = row1 + row2
+                if total > 0 and min(row1, row2, col1, col2) > 0:
+                    low = max(0, row1 - col2)
+                    high = min(row1, col1)
+                    denominator = math.comb(total, row1)
+                    observed_probability = (
+                        math.comb(col1, a) * math.comb(col2, row1 - a) / denominator
+                    )
+                    exact_p = 0.0
+                    for candidate in range(low, high + 1):
+                        probability = (
+                            math.comb(col1, candidate)
+                            * math.comb(col2, row1 - candidate)
+                            / denominator
+                        )
+                        if probability <= observed_probability + 1e-12:
+                            exact_p += probability
+                    exact_p = min(1.0, exact_p)
+                    odds_ratio = (a * d / (b * c)) if b * c else float("inf") if a * d else float("nan")
+                    metric1, metric2 = st.columns(2)
+                    metric1.metric("Two-sided exact p-value", f"{exact_p:.6f}")
+                    metric2.metric("Odds Ratio", f"{odds_ratio:.4f}" if np.isfinite(odds_ratio) else "Undefined / infinite")
+                    fisher_alpha = st.selectbox("Significance level", [0.01, 0.05, 0.10], index=1, key="fisher_alpha")
+                    if exact_p < fisher_alpha:
+                        st.success("The selected categories show evidence of an association.")
+                    else:
+                        st.info("There is insufficient evidence of an association at the selected significance level.")
+                    report = pd.DataFrame([{
+                        "First Column": fisher_first, "Second Column": fisher_second,
+                        "Category A": str(f_a), "Category B": str(f_b),
+                        "Category C": str(f_c), "Category D": str(f_d),
+                        "Cell 1": a, "Cell 2": b, "Cell 3": c, "Cell 4": d,
+                        "Odds Ratio": odds_ratio, "Two-sided Exact p-value": exact_p,
+                        "Significance Level": fisher_alpha
+                    }])
+                    st.download_button("Download Fisher Exact Test Report", report.to_csv(index=False).encode("utf-8"), "fisher_exact_test_report.csv", "text/csv", key="download_fisher_exact_report")
+                else:
+                    st.info("The selected categories must produce non-zero row and column totals.")
+            else:
+                st.info("Both categorical columns need at least two non-missing categories.")
+        else:
+            st.info("At least two categorical columns are required.")
+        st.caption("The two-sided p-value sums table probabilities no greater than the observed table probability, conditional on the margins. The test applies only to the selected 2 × 2 table.")
+
