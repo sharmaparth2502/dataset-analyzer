@@ -7476,3 +7476,88 @@ else:
             "Observations should be independent; exact small-sample p-values are not calculated."
         )
 
+
+
+    # Friedman Test for Related Samples
+    with st.expander("Friedman Test for Related Samples"):
+        if len(numerical_columns) >= 3:
+            st.write(
+                "Compare three or more related measurements, such as repeated "
+                "measurements of the same subjects under different conditions."
+            )
+            friedman_columns = st.multiselect(
+                "Select three or more related numerical columns",
+                numerical_columns, default=numerical_columns[:min(4, len(numerical_columns))],
+                key="friedman_columns"
+            )
+            if len(friedman_columns) >= 3:
+                friedman_data = df[friedman_columns].apply(pd.to_numeric, errors="coerce")
+                friedman_data = friedman_data.replace([np.inf, -np.inf], np.nan).dropna()
+                n_subjects, n_conditions = friedman_data.shape
+                if n_subjects >= 2:
+                    row_ranks = friedman_data.rank(axis=1, method="average")
+                    rank_sums = row_ranks.sum(axis=0)
+                    q_statistic = (
+                        12 / (n_subjects * n_conditions * (n_conditions + 1))
+                    ) * float((rank_sums ** 2).sum()) - 3 * n_subjects * (n_conditions + 1)
+                    tie_total = 0.0
+                    for row in friedman_data.to_numpy():
+                        _, counts = np.unique(row, return_counts=True)
+                        tie_total += float(np.sum(counts ** 3 - counts))
+                    tie_denominator = n_subjects * n_conditions * (n_conditions ** 2 - 1)
+                    tie_correction = 1 - tie_total / tie_denominator if tie_denominator else 1.0
+                    if tie_correction > 0:
+                        q_statistic = max(0.0, q_statistic / tie_correction)
+                        degrees_freedom = n_conditions - 1
+                        if q_statistic <= 0:
+                            approx_p = 1.0
+                        else:
+                            z_value = (
+                                (q_statistic / degrees_freedom) ** (1 / 3)
+                                - (1 - 2 / (9 * degrees_freedom))
+                            ) / math.sqrt(2 / (9 * degrees_freedom))
+                            approx_p = 0.5 * math.erfc(z_value / math.sqrt(2))
+                        st.metric("Complete Subjects", n_subjects)
+                        result_col1, result_col2 = st.columns(2)
+                        result_col1.metric("Friedman Statistic", f"{q_statistic:.4f}")
+                        result_col2.metric("Approx. p-value", f"{approx_p:.5f}")
+                        condition_summary = friedman_data.agg(["mean", "median", "std"]).T
+                        st.subheader("Condition Summary")
+                        st.dataframe(condition_summary.round(4), width="stretch")
+                        friedman_alpha = st.selectbox(
+                            "Significance level", [0.01, 0.05, 0.10], index=1,
+                            key="friedman_alpha"
+                        )
+                        if approx_p < friedman_alpha:
+                            st.success("At least one related condition differs at the selected significance level.")
+                        else:
+                            st.info("There is insufficient evidence of a difference between the related conditions.")
+                        report = pd.DataFrame([{
+                            "Columns Compared": ", ".join(map(str, friedman_columns)),
+                            "Complete Subjects": n_subjects,
+                            "Conditions": n_conditions,
+                            "Friedman Statistic": q_statistic,
+                            "Degrees of Freedom": degrees_freedom,
+                            "Approx. p-value": approx_p,
+                            "Tie Correction Factor": tie_correction,
+                            "Significance Level": friedman_alpha
+                        }])
+                        st.download_button(
+                            "Download Friedman Test Report",
+                            report.to_csv(index=False).encode("utf-8"),
+                            "friedman_test_report.csv", "text/csv",
+                            key="download_friedman_report"
+                        )
+                    else:
+                        st.info("The selected rows do not provide enough rank variation for the test.")
+                else:
+                    st.info("At least two complete rows are required.")
+            else:
+                st.info("Select at least three numerical columns representing related measurements.")
+        else:
+            st.info("The Friedman test requires at least three numerical columns.")
+        st.caption(
+            "Rows are treated as matched subjects and incomplete rows are excluded. "
+            "The p-value uses a chi-square approximation; a significant result does not identify which conditions differ."
+        )
+
