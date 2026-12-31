@@ -7737,3 +7737,57 @@ else:
             st.info("The Levene test requires a numerical column and a categorical grouping column.")
         st.caption("This implementation uses median-centred absolute deviations (Brown-Forsythe form) and an F-distribution approximation. Independent observations are assumed.")
 
+
+
+    # Wilcoxon Signed-Rank Test
+    with st.expander("Wilcoxon Signed-Rank Test"):
+        if len(numerical_columns) >= 2:
+            st.write("Compare two paired numerical measurements, such as before-and-after values recorded for the same subjects, using signed ranks.")
+            wx_col1, wx_col2 = st.columns(2)
+            with wx_col1:
+                wx_first = st.selectbox("First paired measurement", numerical_columns, key="wilcoxon_first_column")
+            wx_second_options = [c for c in numerical_columns if c != wx_first]
+            with wx_col2:
+                wx_second = st.selectbox("Second paired measurement", wx_second_options, key="wilcoxon_second_column")
+            wx_data = df[[wx_first, wx_second]].apply(pd.to_numeric, errors="coerce")
+            wx_data = wx_data.replace([np.inf, -np.inf], np.nan).dropna()
+            differences = (wx_data[wx_first] - wx_data[wx_second]).to_numpy(dtype=float)
+            differences = differences[differences != 0]
+            if len(differences) >= 2:
+                abs_differences = np.abs(differences)
+                ranks = pd.Series(abs_differences).rank(method="average").to_numpy()
+                positive_rank_sum = float(ranks[differences > 0].sum())
+                negative_rank_sum = float(ranks[differences < 0].sum())
+                w_statistic = min(positive_rank_sum, negative_rank_sum)
+                n_eff = len(differences)
+                _, tie_counts = np.unique(abs_differences, return_counts=True)
+                tie_term = float(np.sum(tie_counts ** 3 - tie_counts))
+                variance_w = (n_eff * (n_eff + 1) * (2 * n_eff + 1) - tie_term / 2) / 24
+                if variance_w > 0:
+                    mean_w = n_eff * (n_eff + 1) / 4
+                    z_value = max(0.0, (abs(w_statistic - mean_w) - 0.5) / math.sqrt(variance_w))
+                    approx_p = math.erfc(z_value / math.sqrt(2))
+                    metric1, metric2, metric3 = st.columns(3)
+                    metric1.metric("W Statistic", f"{w_statistic:.3f}")
+                    metric2.metric("Approx. p-value", f"{approx_p:.6f}")
+                    metric3.metric("Non-zero Pairs", n_eff)
+                    wx_alpha = st.selectbox("Significance level", [0.01, 0.05, 0.10], index=1, key="wilcoxon_alpha")
+                    if approx_p < wx_alpha:
+                        st.success("The paired measurements show evidence of a systematic difference.")
+                    else:
+                        st.info("There is insufficient evidence of a systematic paired difference.")
+                    paired_summary = pd.DataFrame({
+                        "Metric": ["Complete pairs before zero differences", "Non-zero differences", "Mean difference", "Median difference", "Positive differences", "Negative differences", "Zero differences"],
+                        "Value": [len(wx_data), n_eff, float((wx_data[wx_first] - wx_data[wx_second]).mean()), float((wx_data[wx_first] - wx_data[wx_second]).median()), int((differences > 0).sum()), int((differences < 0).sum()), int(len(wx_data) - n_eff)]
+                    })
+                    st.dataframe(paired_summary.round(4), hide_index=True, width="stretch")
+                    report = pd.DataFrame([{"First Measurement": wx_first, "Second Measurement": wx_second, "Complete Pairs": len(wx_data), "Non-zero Differences": n_eff, "W Statistic": w_statistic, "Approx. p-value": approx_p, "Significance Level": wx_alpha}])
+                    st.download_button("Download Wilcoxon Test Report", report.to_csv(index=False).encode("utf-8"), "wilcoxon_signed_rank_report.csv", "text/csv", key="download_wilcoxon_report")
+                else:
+                    st.info("The signed-rank statistic could not be calculated for these differences.")
+            else:
+                st.info("At least two non-zero paired differences are required.")
+        else:
+            st.info("The Wilcoxon signed-rank test requires at least two numerical columns.")
+        st.caption("The p-value is a large-sample normal approximation with tie and continuity corrections; it is not an exact small-sample result. The two columns must represent paired observations in matching rows.")
+
