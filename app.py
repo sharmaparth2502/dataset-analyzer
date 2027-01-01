@@ -7791,3 +7791,53 @@ else:
             st.info("The Wilcoxon signed-rank test requires at least two numerical columns.")
         st.caption("The p-value is a large-sample normal approximation with tie and continuity corrections; it is not an exact small-sample result. The two columns must represent paired observations in matching rows.")
 
+
+    # Dataset Memory Usage Analysis
+    with st.expander("Dataset Memory Usage Analysis"):
+        st.write(
+            "Estimate how much memory the dataset uses in the current session, "
+            "including the contents of object columns."
+        )
+
+        column_memory = df.memory_usage(index=False, deep=True)
+        memory_report = pd.DataFrame({
+            "Column": df.columns.astype(str),
+            "Data Type": df.dtypes.astype(str),
+            "Memory Usage (Bytes)": column_memory.values
+        })
+
+        total_memory = int(column_memory.sum())
+        memory_report["Memory Usage (KB)"] = (
+            memory_report["Memory Usage (Bytes)"] / 1024
+        ).round(2)
+        memory_report["Share of Dataset (%)"] = (
+            memory_report["Memory Usage (Bytes)"] / total_memory * 100
+            if total_memory > 0 else 0
+        )
+        memory_report = memory_report.sort_values(
+            "Memory Usage (Bytes)", ascending=False
+        )
+
+        metric1, metric2, metric3 = st.columns(3)
+        metric1.metric("Total Column Memory", f"{total_memory / 1024:.2f} KB")
+        metric2.metric("Dataset Size", f"{total_memory / (1024 ** 2):.4f} MB")
+        metric3.metric("Largest Column", memory_report.iloc[0]["Column"])
+
+        st.subheader("Memory Usage by Column")
+        st.dataframe(memory_report, hide_index=True, width="stretch")
+        st.bar_chart(
+            memory_report.set_index("Column")["Memory Usage (KB)"]
+        )
+
+        st.download_button(
+            "Download Memory Usage Report",
+            memory_report.to_csv(index=False).encode("utf-8"),
+            "dataset_memory_usage_report.csv",
+            "text/csv",
+            key="download_dataset_memory_usage_report"
+        )
+
+        st.caption(
+            "Memory values are estimates for the in-memory DataFrame and may "
+            "differ from the size of the original CSV file."
+        )
