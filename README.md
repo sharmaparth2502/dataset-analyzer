@@ -6,6 +6,7 @@ A Streamlit-based application for exploring, analyzing, visualizing, comparing, 
 
 ### Dataset overview and data quality
 - Dataset summary, preview, column details, and descriptive statistics
+- Dataset memory-usage analysis with per-column byte/KB usage, percentage share, a largest-column summary, a chart, and a downloadable CSV report
 - Missing-value and duplicate-record analysis
 - Unique-value inspection and data validation checks
 - Categorical validation and data-quality diagnostics
