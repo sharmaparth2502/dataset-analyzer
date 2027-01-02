@@ -7841,3 +7841,54 @@ else:
             "Memory values are estimates for the in-memory DataFrame and may "
             "differ from the size of the original CSV file."
         )
+
+
+    # Kendall's Tau-b Rank Correlation
+    with st.expander("Kendall's Tau-b Rank Correlation"):
+        if len(numerical_columns) >= 2:
+            st.write("Measure the strength and direction of a monotonic relationship using concordant and discordant pairs. Tau-b adjusts for tied ranks.")
+            kendall_x = st.selectbox("First numerical column", numerical_columns, key="kendall_tau_x")
+            kendall_y_options = [c for c in numerical_columns if c != kendall_x]
+            kendall_y = st.selectbox("Second numerical column", kendall_y_options, key="kendall_tau_y")
+            kendall_data = df[[kendall_x, kendall_y]].apply(pd.to_numeric, errors="coerce").replace([np.inf, -np.inf], np.nan).dropna()
+
+            if len(kendall_data) >= 3:
+                if len(kendall_data) > 3000:
+                    st.info("For performance, a deterministic sample of the first 3,000 complete pairs is used.")
+                    kendall_data = kendall_data.head(3000)
+                x_values = kendall_data[kendall_x].to_numpy()
+                y_values = kendall_data[kendall_y].to_numpy()
+                concordant = 0
+                discordant = 0
+                ties_x = 0
+                ties_y = 0
+                for i in range(len(x_values) - 1):
+                    dx = x_values[i + 1:] - x_values[i]
+                    dy = y_values[i + 1:] - y_values[i]
+                    ties_x += int(np.sum((dx == 0) & (dy != 0)))
+                    ties_y += int(np.sum((dy == 0) & (dx != 0)))
+                    product = dx * dy
+                    concordant += int(np.sum(product > 0))
+                    discordant += int(np.sum(product < 0))
+                denominator = math.sqrt((concordant + discordant + ties_x) * (concordant + discordant + ties_y))
+                if denominator > 0:
+                    tau_b = (concordant - discordant) / denominator
+                    pair_count = len(x_values) * (len(x_values) - 1) / 2
+                    standard_error = math.sqrt(2 * (2 * len(x_values) + 5) / (9 * len(x_values) * (len(x_values) - 1)))
+                    z_score = tau_b / standard_error if standard_error > 0 else 0.0
+                    approx_p = math.erfc(abs(z_score) / math.sqrt(2))
+                    metric1, metric2, metric3 = st.columns(3)
+                    metric1.metric("Kendall's Tau-b", f"{tau_b:.4f}")
+                    metric2.metric("Approx. p-value", f"{approx_p:.6f}")
+                    metric3.metric("Complete Pairs", len(kendall_data))
+                    st.write(f"Concordant pairs: {concordant:,} | Discordant pairs: {discordant:,}")
+                    st.write(f"Ties in first column: {ties_x:,} | Ties in second column: {ties_y:,}")
+                    st.caption("The p-value uses a large-sample normal approximation; ties are handled in tau-b but the standard-error approximation is simplified.")
+                    kendall_report = pd.DataFrame([{"First Column": kendall_x, "Second Column": kendall_y, "Complete Pairs": len(kendall_data), "Concordant Pairs": concordant, "Discordant Pairs": discordant, "Ties in First Column": ties_x, "Ties in Second Column": ties_y, "Kendall Tau-b": tau_b, "Approx. p-value": approx_p}])
+                    st.download_button("Download Kendall Correlation Report", kendall_report.to_csv(index=False).encode("utf-8"), "kendall_tau_report.csv", "text/csv", key="download_kendall_tau_report")
+                else:
+                    st.info("Tau-b cannot be calculated because one or both selected columns have no variation.")
+            else:
+                st.info("At least three complete paired observations are required.")
+        else:
+            st.info("Kendall's tau-b requires at least two numerical columns.")
