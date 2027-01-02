@@ -8075,3 +8075,46 @@ else:
         else:
             st.info("Welch's t-test requires a numerical column and a categorical grouping column.")
         st.caption("Welch's test does not assume equal group variances. It assumes independent observations and approximately normal group populations, particularly for small samples.")
+
+
+    # Sign Test for Paired Measurements
+    with st.expander("Sign Test for Paired Measurements"):
+        if len(numerical_columns) >= 2:
+            sign_col1, sign_col2 = st.columns(2)
+            with sign_col1:
+                sign_first = st.selectbox("First paired measurement", numerical_columns, key="sign_test_first")
+            with sign_col2:
+                sign_second = st.selectbox("Second paired measurement", [c for c in numerical_columns if c != sign_first], key="sign_test_second")
+            sign_data = df[[sign_first, sign_second]].apply(pd.to_numeric, errors="coerce").replace([np.inf, -np.inf], np.nan).dropna()
+            sign_differences = (sign_data[sign_first] - sign_data[sign_second]).to_numpy(dtype=float)
+            positive_count = int(np.sum(sign_differences > 0))
+            negative_count = int(np.sum(sign_differences < 0))
+            zero_count = int(np.sum(sign_differences == 0))
+            effective_n = positive_count + negative_count
+            if effective_n > 0:
+                alternative = st.selectbox("Alternative hypothesis", ["Two-sided", "First measurement tends to be greater", "First measurement tends to be smaller"], key="sign_test_alternative")
+                smaller_tail = min(positive_count, negative_count)
+                lower_tail = sum(math.comb(effective_n, k) for k in range(smaller_tail + 1)) / (2 ** effective_n)
+                if alternative == "Two-sided":
+                    p_value = min(1.0, 2 * lower_tail)
+                elif alternative == "First measurement tends to be greater":
+                    p_value = sum(math.comb(effective_n, k) for k in range(positive_count, effective_n + 1)) / (2 ** effective_n)
+                else:
+                    p_value = sum(math.comb(effective_n, k) for k in range(0, positive_count + 1)) / (2 ** effective_n)
+                metric1, metric2, metric3 = st.columns(3)
+                metric1.metric("Positive Differences", positive_count)
+                metric2.metric("Negative Differences", negative_count)
+                metric3.metric("Exact p-value", f"{p_value:.6f}")
+                st.write(f"Zero differences excluded: {zero_count} | Effective pairs: {effective_n}")
+                alpha = st.selectbox("Significance level", [0.01, 0.05, 0.10], index=1, key="sign_test_alpha")
+                if p_value < alpha:
+                    st.success("The signs provide evidence of a systematic paired difference in the selected direction.")
+                else:
+                    st.info("There is insufficient evidence of a systematic paired difference.")
+                report = pd.DataFrame([{"First Measurement": sign_first, "Second Measurement": sign_second, "Positive Differences": positive_count, "Negative Differences": negative_count, "Zero Differences": zero_count, "Effective Pairs": effective_n, "Alternative": alternative, "Exact p-value": p_value, "Significance Level": alpha}])
+                st.download_button("Download Sign Test Report", report.to_csv(index=False).encode("utf-8"), "paired_sign_test_report.csv", "text/csv", key="download_sign_test_report")
+            else:
+                st.info("All complete pairs are equal; no non-zero differences are available.")
+        else:
+            st.info("The sign test requires at least two numerical columns.")
+        st.caption("The exact binomial sign test uses the direction of paired differences and does not require normally distributed differences. Pairs with zero differences are excluded.")
