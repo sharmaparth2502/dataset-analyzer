@@ -8118,3 +8118,54 @@ else:
         else:
             st.info("The sign test requires at least two numerical columns.")
         st.caption("The exact binomial sign test uses the direction of paired differences and does not require normally distributed differences. Pairs with zero differences are excluded.")
+
+
+    # McNemar's Test for Paired Categorical Data
+    with st.expander("McNemar's Test for Paired Categorical Data"):
+        if len(categorical_columns) >= 2:
+            st.write("Assess whether the proportions of two paired categorical measurements differ, using the discordant cells of a 2 × 2 table.")
+            mcn_col1, mcn_col2 = st.columns(2)
+            with mcn_col1:
+                mcn_first = st.selectbox("First categorical measurement", categorical_columns, key="mcnemar_first")
+            with mcn_col2:
+                mcn_second = st.selectbox("Second categorical measurement", [c for c in categorical_columns if c != mcn_first], key="mcnemar_second")
+            mcn_data = df[[mcn_first, mcn_second]].dropna()
+            if len(mcn_data) >= 2:
+                first_categories = mcn_data[mcn_first].unique().tolist()
+                second_categories = mcn_data[mcn_second].unique().tolist()
+                if len(first_categories) == 2 and len(second_categories) == 2:
+                    first_positive = st.selectbox("Category treated as positive in first column", first_categories, key="mcnemar_first_positive")
+                    second_positive = st.selectbox("Category treated as positive in second column", second_categories, key="mcnemar_second_positive")
+                    first_binary = mcn_data[mcn_first] == first_positive
+                    second_binary = mcn_data[mcn_second] == second_positive
+                    both_positive = int((first_binary & second_binary).sum())
+                    first_only = int((first_binary & ~second_binary).sum())
+                    second_only = int((~first_binary & second_binary).sum())
+                    both_negative = int((~first_binary & ~second_binary).sum())
+                    discordant = first_only + second_only
+                    if discordant > 0:
+                        statistic = max(0, abs(first_only - second_only) - 1) ** 2 / discordant
+                        p_value = math.erfc(math.sqrt(statistic / 2))
+                        metric1, metric2, metric3 = st.columns(3)
+                        metric1.metric("McNemar Statistic", f"{statistic:.4f}")
+                        metric2.metric("Approx. p-value", f"{p_value:.6f}")
+                        metric3.metric("Discordant Pairs", discordant)
+                        contingency = pd.DataFrame([[both_positive, first_only], [second_only, both_negative]], index=["First: Positive", "First: Negative"], columns=["Second: Positive", "Second: Negative"])
+                        st.subheader("Paired 2 × 2 Table")
+                        st.dataframe(contingency, width="stretch")
+                        alpha = st.selectbox("Significance level", [0.01, 0.05, 0.10], index=1, key="mcnemar_alpha")
+                        if p_value < alpha:
+                            st.success("There is evidence that the paired marginal proportions differ.")
+                        else:
+                            st.info("There is insufficient evidence that the paired marginal proportions differ.")
+                        report = pd.DataFrame([{"First Column": mcn_first, "Second Column": mcn_second, "First Positive Category": str(first_positive), "Second Positive Category": str(second_positive), "Both Positive": both_positive, "First Only": first_only, "Second Only": second_only, "Both Negative": both_negative, "McNemar Statistic": statistic, "Approx. p-value": p_value, "Significance Level": alpha}])
+                        st.download_button("Download McNemar Test Report", report.to_csv(index=False).encode("utf-8"), "mcnemar_test_report.csv", "text/csv", key="download_mcnemar_report")
+                    else:
+                        st.info("No discordant pairs were found, so the test statistic cannot be evaluated.")
+                else:
+                    st.info("Each selected column must contain exactly two observed categories after missing pairs are removed.")
+            else:
+                st.info("At least two complete paired observations are required.")
+        else:
+            st.info("McNemar's test requires at least two categorical columns.")
+        st.caption("Rows must represent matched observations measured in both columns. The reported p-value uses a continuity-corrected chi-square approximation with one degree of freedom.")
