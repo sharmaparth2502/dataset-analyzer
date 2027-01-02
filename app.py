@@ -7988,3 +7988,42 @@ else:
         else:
             st.info("The one-sample t-test requires a numerical column.")
         st.caption("This test assumes independent observations and an approximately normal population, especially for small samples.")
+
+
+    # Paired t-Test
+    with st.expander("Paired t-Test"):
+        if len(numerical_columns) >= 2:
+            st.write("Test whether the mean difference between two paired numerical measurements is zero.")
+            paired_t_col1, paired_t_col2 = st.columns(2)
+            with paired_t_col1:
+                paired_t_first = st.selectbox("First measurement", numerical_columns, key="paired_t_first")
+            with paired_t_col2:
+                paired_t_second = st.selectbox("Second measurement", [c for c in numerical_columns if c != paired_t_first], key="paired_t_second")
+            paired_t_data = df[[paired_t_first, paired_t_second]].apply(pd.to_numeric, errors="coerce").replace([np.inf, -np.inf], np.nan).dropna()
+            differences = (paired_t_data[paired_t_first] - paired_t_data[paired_t_second]).to_numpy(dtype=float)
+            if len(differences) >= 2 and np.std(differences, ddof=1) > 0:
+                difference_mean = float(np.mean(differences))
+                difference_std = float(np.std(differences, ddof=1))
+                standard_error = difference_std / math.sqrt(len(differences))
+                t_statistic = difference_mean / standard_error
+                degrees_freedom = len(differences) - 1
+                p_value = _da_t_two_sided_p(t_statistic, degrees_freedom)
+                metric1, metric2, metric3 = st.columns(3)
+                metric1.metric("Mean Difference", f"{difference_mean:.4f}")
+                metric2.metric("t Statistic", f"{t_statistic:.4f}")
+                metric3.metric("p-value", f"{p_value:.6f}")
+                alpha = st.selectbox("Significance level", [0.01, 0.05, 0.10], index=1, key="paired_t_alpha")
+                if p_value < alpha:
+                    st.success("The paired measurements show evidence of a mean difference.")
+                else:
+                    st.info("There is insufficient evidence of a mean difference.")
+                difference_report = pd.DataFrame({"Difference": differences})
+                st.subheader("Paired Difference Summary")
+                st.dataframe(difference_report.describe().round(4), width="stretch")
+                report = pd.DataFrame([{"First Measurement": paired_t_first, "Second Measurement": paired_t_second, "Complete Pairs": len(differences), "Mean Difference": difference_mean, "Standard Deviation of Differences": difference_std, "t Statistic": t_statistic, "Degrees of Freedom": degrees_freedom, "p-value": p_value, "Significance Level": alpha}])
+                st.download_button("Download Paired t-Test Report", report.to_csv(index=False).encode("utf-8"), "paired_t_test_report.csv", "text/csv", key="download_paired_t_report")
+            else:
+                st.info("At least two complete pairs with non-zero variation in their differences are required.")
+        else:
+            st.info("The paired t-test requires at least two numerical columns.")
+        st.caption("Rows must represent correctly matched pairs. The test assumes the paired differences are approximately normally distributed.")
