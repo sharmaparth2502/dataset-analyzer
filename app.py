@@ -8169,3 +8169,46 @@ else:
         else:
             st.info("McNemar's test requires at least two categorical columns.")
         st.caption("Rows must represent matched observations measured in both columns. The reported p-value uses a continuity-corrected chi-square approximation with one degree of freedom.")
+
+
+    # Runs Test for Sequence Randomness
+    with st.expander("Runs Test for Sequence Randomness"):
+        if numerical_columns:
+            runs_column = st.selectbox("Numerical column", numerical_columns, key="runs_test_column")
+            runs_threshold_mode = st.selectbox("Split observations using", ["Median", "Custom threshold"], key="runs_threshold_mode")
+            runs_values = pd.to_numeric(df[runs_column], errors="coerce").replace([np.inf, -np.inf], np.nan).dropna()
+            if len(runs_values) >= 10:
+                threshold = float(runs_values.median()) if runs_threshold_mode == "Median" else st.number_input("Custom threshold", value=float(runs_values.median()), key="runs_custom_threshold")
+                binary_sequence = (runs_values.to_numpy() >= threshold).astype(int)
+                n_above = int(binary_sequence.sum())
+                n_below = len(binary_sequence) - n_above
+                run_count = 1 + int(np.sum(binary_sequence[1:] != binary_sequence[:-1]))
+                if n_above > 0 and n_below > 0:
+                    total_n = n_above + n_below
+                    expected_runs = 1 + (2 * n_above * n_below) / total_n
+                    variance_runs = (2 * n_above * n_below * (2 * n_above * n_below - total_n)) / (total_n ** 2 * (total_n - 1))
+                    if variance_runs > 0:
+                        z_score = (abs(run_count - expected_runs) - 0.5) / math.sqrt(variance_runs)
+                        z_score = max(0.0, z_score)
+                        p_value = math.erfc(z_score / math.sqrt(2))
+                        metric1, metric2, metric3 = st.columns(3)
+                        metric1.metric("Observed Runs", run_count)
+                        metric2.metric("Expected Runs", f"{expected_runs:.2f}")
+                        metric3.metric("Approx. p-value", f"{p_value:.6f}")
+                        st.write(f"Values at or above threshold: {n_above} | Values below threshold: {n_below}")
+                        alpha = st.selectbox("Significance level", [0.01, 0.05, 0.10], index=1, key="runs_test_alpha")
+                        if p_value < alpha:
+                            st.warning("The sequence shows evidence of non-random ordering around the selected threshold.")
+                        else:
+                            st.success("There is insufficient evidence of non-random ordering around the selected threshold.")
+                        report = pd.DataFrame([{"Column": runs_column, "Threshold Method": runs_threshold_mode, "Threshold": threshold, "Observations": total_n, "At or Above Threshold": n_above, "Below Threshold": n_below, "Observed Runs": run_count, "Expected Runs": expected_runs, "Z Statistic": z_score, "Approx. p-value": p_value, "Significance Level": alpha}])
+                        st.download_button("Download Runs Test Report", report.to_csv(index=False).encode("utf-8"), "runs_test_report.csv", "text/csv", key="download_runs_test_report")
+                    else:
+                        st.info("The sequence is too small or unbalanced for this approximation.")
+                else:
+                    st.info("Both sides of the threshold need at least one observation.")
+            else:
+                st.info("At least ten valid observations are recommended for the runs-test approximation.")
+        else:
+            st.info("The runs test requires a numerical column.")
+        st.caption("The runs test uses the current row order. Sort observations in the intended sequence first. Its p-value is a normal approximation and may be unreliable for small or highly unbalanced samples.")
