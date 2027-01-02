@@ -8027,3 +8027,51 @@ else:
         else:
             st.info("The paired t-test requires at least two numerical columns.")
         st.caption("Rows must represent correctly matched pairs. The test assumes the paired differences are approximately normally distributed.")
+
+
+    # Welch's Two-Sample t-Test
+    with st.expander("Welch's Two-Sample t-Test"):
+        if numerical_columns and categorical_columns:
+            welch_value = st.selectbox("Numerical measurement", numerical_columns, key="welch_value_column")
+            welch_group = st.selectbox("Grouping column", categorical_columns, key="welch_group_column")
+            welch_groups = df[welch_group].dropna().unique().tolist()
+            if len(welch_groups) >= 2:
+                welch_first = st.selectbox("First group", welch_groups, key="welch_first_group")
+                welch_second = st.selectbox("Second group", [g for g in welch_groups if g != welch_first], key="welch_second_group")
+                welch_data = df[[welch_value, welch_group]].copy()
+                welch_data[welch_value] = pd.to_numeric(welch_data[welch_value], errors="coerce")
+                welch_data = welch_data.replace([np.inf, -np.inf], np.nan).dropna()
+                first_values = welch_data.loc[welch_data[welch_group] == welch_first, welch_value].to_numpy(dtype=float)
+                second_values = welch_data.loc[welch_data[welch_group] == welch_second, welch_value].to_numpy(dtype=float)
+                if len(first_values) >= 2 and len(second_values) >= 2:
+                    mean_first, mean_second = float(np.mean(first_values)), float(np.mean(second_values))
+                    var_first, var_second = float(np.var(first_values, ddof=1)), float(np.var(second_values, ddof=1))
+                    component_first, component_second = var_first / len(first_values), var_second / len(second_values)
+                    standard_error_sq = component_first + component_second
+                    if standard_error_sq > 0:
+                        t_statistic = (mean_first - mean_second) / math.sqrt(standard_error_sq)
+                        denominator = (component_first ** 2 / (len(first_values) - 1)) + (component_second ** 2 / (len(second_values) - 1))
+                        degrees_freedom = standard_error_sq ** 2 / denominator if denominator > 0 else float("nan")
+                        p_value = _da_t_two_sided_p(t_statistic, degrees_freedom)
+                        metric1, metric2, metric3 = st.columns(3)
+                        metric1.metric("Mean Difference", f"{mean_first - mean_second:.4f}")
+                        metric2.metric("t Statistic", f"{t_statistic:.4f}")
+                        metric3.metric("p-value", f"{p_value:.6f}")
+                        alpha = st.selectbox("Significance level", [0.01, 0.05, 0.10], index=1, key="welch_alpha")
+                        if p_value < alpha:
+                            st.success("The groups show evidence of different population means.")
+                        else:
+                            st.info("There is insufficient evidence of a difference in population means.")
+                        summary = pd.DataFrame({"Group": [str(welch_first), str(welch_second)], "Count": [len(first_values), len(second_values)], "Mean": [mean_first, mean_second], "Variance": [var_first, var_second]})
+                        st.dataframe(summary.round(4), hide_index=True, width="stretch")
+                        report = pd.DataFrame([{"Numerical Column": welch_value, "Grouping Column": welch_group, "First Group": str(welch_first), "Second Group": str(welch_second), "First Group Count": len(first_values), "Second Group Count": len(second_values), "t Statistic": t_statistic, "Welch Degrees of Freedom": degrees_freedom, "p-value": p_value, "Significance Level": alpha}])
+                        st.download_button("Download Welch Test Report", report.to_csv(index=False).encode("utf-8"), "welch_t_test_report.csv", "text/csv", key="download_welch_t_report")
+                    else:
+                        st.info("The selected groups have no variation to compare.")
+                else:
+                    st.info("Each selected group needs at least two valid numerical observations.")
+            else:
+                st.info("The grouping column must contain at least two categories.")
+        else:
+            st.info("Welch's t-test requires a numerical column and a categorical grouping column.")
+        st.caption("Welch's test does not assume equal group variances. It assumes independent observations and approximately normal group populations, particularly for small samples.")
