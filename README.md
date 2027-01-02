@@ -31,6 +31,13 @@ A Streamlit-based application for exploring, analyzing, visualizing, comparing, 
 - Fisher's Exact Test for association in a selected 2 × 2 categorical contingency table
 - Levene Test for assessing equality of variances across groups
 - Wilcoxon Signed-Rank Test for comparing paired numerical measurements
+- Kendall's Tau-b rank correlation for assessing monotonic association while adjusting the coefficient for tied ranks
+- One-Sample t-Test for comparing a numerical sample mean with a hypothesized population mean
+- Paired t-Test for comparing the mean difference between two matched numerical measurements
+- Welch's Two-Sample t-Test for comparing two independent group means without assuming equal variances
+- Exact Sign Test for paired measurements using the direction of non-zero differences
+- McNemar's Test for assessing changes in paired binary categorical outcomes
+- Runs Test for checking sequence randomness around a selected numerical threshold
 - Normality assessment using the Jarque-Bera test, with skewness and kurtosis statistics
 - Outlier detection and distribution diagnostics
 - Principal Component Analysis (PCA)
@@ -118,6 +125,7 @@ Open the local URL displayed in the terminal, usually `http://localhost:8501`.
 - The Chi-Square and Fisher's Exact tests assess association between categorical variables; they do not establish causation. Fisher's Exact Test is limited to a selected 2 × 2 table.
 - The Kruskal-Wallis and Mann-Whitney tests compare independent groups, while the Friedman and Wilcoxon signed-rank tests are intended for related or paired measurements. Choose a test that matches the study design and observation structure.
 - Levene's test assesses whether group variances are equal; it does not test whether group means are equal.
+- Kendall's Tau-b, the t-tests, McNemar's test, and the runs test rely on their stated sampling and pairing assumptions. Some reported p-values use large-sample approximations; the paired sign test reports an exact binomial p-value.
 - The app does not upload datasets to a separate service; processing is performed by the running Streamlit application.
 
 ## Project structure
