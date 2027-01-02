@@ -7892,3 +7892,99 @@ else:
                 st.info("At least three complete paired observations are required.")
         else:
             st.info("Kendall's tau-b requires at least two numerical columns.")
+
+
+    # Statistical helper functions for t-distribution probabilities
+    def _da_beta_continued_fraction(a_value, b_value, x_value):
+        max_iterations = 200
+        epsilon = 3e-14
+        tiny = 1e-300
+        qab = a_value + b_value
+        qap = a_value + 1.0
+        qam = a_value - 1.0
+        c_value = 1.0
+        d_value = 1.0 - qab * x_value / qap
+        if abs(d_value) < tiny:
+            d_value = tiny
+        d_value = 1.0 / d_value
+        result = d_value
+        for iteration in range(1, max_iterations + 1):
+            m2 = 2 * iteration
+            aa = iteration * (b_value - iteration) * x_value / ((qam + m2) * (a_value + m2))
+            d_value = 1.0 + aa * d_value
+            if abs(d_value) < tiny:
+                d_value = tiny
+            c_value = 1.0 + aa / c_value
+            if abs(c_value) < tiny:
+                c_value = tiny
+            d_value = 1.0 / d_value
+            result *= d_value * c_value
+            aa = -(a_value + iteration) * (qab + iteration) * x_value / ((a_value + m2) * (qap + m2))
+            d_value = 1.0 + aa * d_value
+            if abs(d_value) < tiny:
+                d_value = tiny
+            c_value = 1.0 + aa / c_value
+            if abs(c_value) < tiny:
+                c_value = tiny
+            d_value = 1.0 / d_value
+            delta = d_value * c_value
+            result *= delta
+            if abs(delta - 1.0) < epsilon:
+                break
+        return result
+
+    def _da_regularized_beta(x_value, a_value, b_value):
+        if x_value <= 0:
+            return 0.0
+        if x_value >= 1:
+            return 1.0
+        log_term = (math.lgamma(a_value + b_value) - math.lgamma(a_value) - math.lgamma(b_value) + a_value * math.log(x_value) + b_value * math.log1p(-x_value))
+        front = math.exp(log_term)
+        if x_value < (a_value + 1.0) / (a_value + b_value + 2.0):
+            return front * _da_beta_continued_fraction(a_value, b_value, x_value) / a_value
+        return 1.0 - front * _da_beta_continued_fraction(b_value, a_value, 1.0 - x_value) / b_value
+
+    def _da_t_two_sided_p(t_value, degrees_freedom):
+        if degrees_freedom <= 0:
+            return float("nan")
+        x_value = degrees_freedom / (degrees_freedom + t_value * t_value)
+        return max(0.0, min(1.0, _da_regularized_beta(x_value, degrees_freedom / 2.0, 0.5)))
+
+    # One-Sample t-Test
+    with st.expander("One-Sample t-Test"):
+        if numerical_columns:
+            test_column = st.selectbox("Numerical column", numerical_columns, key="one_sample_t_column")
+            hypothesized_mean = st.number_input("Hypothesized population mean", value=0.0, key="one_sample_t_mean")
+            alternative = st.selectbox("Alternative hypothesis", ["Two-sided", "Greater than", "Less than"], key="one_sample_t_alternative")
+            sample = pd.to_numeric(df[test_column], errors="coerce").replace([np.inf, -np.inf], np.nan).dropna()
+            if len(sample) >= 2 and sample.std(ddof=1) > 0:
+                sample_mean = float(sample.mean())
+                sample_std = float(sample.std(ddof=1))
+                sample_size = len(sample)
+                standard_error = sample_std / math.sqrt(sample_size)
+                t_statistic = (sample_mean - hypothesized_mean) / standard_error
+                degrees_freedom = sample_size - 1
+                two_sided_p = _da_t_two_sided_p(t_statistic, degrees_freedom)
+                if alternative == "Two-sided":
+                    p_value = two_sided_p
+                elif alternative == "Greater than":
+                    p_value = two_sided_p / 2 if t_statistic >= 0 else 1 - two_sided_p / 2
+                else:
+                    p_value = two_sided_p / 2 if t_statistic <= 0 else 1 - two_sided_p / 2
+                metric1, metric2, metric3 = st.columns(3)
+                metric1.metric("t Statistic", f"{t_statistic:.4f}")
+                metric2.metric("p-value", f"{p_value:.6f}")
+                metric3.metric("Degrees of Freedom", degrees_freedom)
+                alpha = st.selectbox("Significance level", [0.01, 0.05, 0.10], index=1, key="one_sample_t_alpha")
+                if p_value < alpha:
+                    st.success("The sample provides evidence against the hypothesized population mean.")
+                else:
+                    st.info("There is insufficient evidence against the hypothesized population mean.")
+                summary = pd.DataFrame([{"Column": test_column, "Sample Size": sample_size, "Sample Mean": sample_mean, "Sample Standard Deviation": sample_std, "Hypothesized Mean": hypothesized_mean, "t Statistic": t_statistic, "Degrees of Freedom": degrees_freedom, "Alternative": alternative, "p-value": p_value, "Significance Level": alpha}])
+                st.dataframe(summary.round(6), hide_index=True, width="stretch")
+                st.download_button("Download One-Sample t-Test Report", summary.to_csv(index=False).encode("utf-8"), "one_sample_t_test_report.csv", "text/csv", key="download_one_sample_t_report")
+            else:
+                st.info("At least two valid observations with non-zero variance are required.")
+        else:
+            st.info("The one-sample t-test requires a numerical column.")
+        st.caption("This test assumes independent observations and an approximately normal population, especially for small samples.")
